@@ -1,48 +1,83 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId, CHARACTER_ID, type Recipe } from './db'
+import { db } from './db'
+import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
+import RecipeForm from './RecipeForm'
 
 export default function RecipesPage() {
-    const [title, setTitle] = useState('')
-    const [kind, setKind] = useState<Recipe['kind']>('combo')
-    const recipes = useLiveQuery(() => db.recipes.orderBy('createdAt').reverse().toArray())
+    // 編集中のレシピの id(null なら新規登録モード)
+    const [editingId, setEditingId] = useState<string | null>(null)
 
-    const add = async () => {
-        if (!title.trim()) return
-        const now = Date.now()
-        await db.recipes.add({
-            id: newId(),
-            characterId: CHARACTER_ID,
-            kind,
-            title,
-            hitState: 'normal',
-            position: 'center',
-            driveCost: 0,
-            saCost: 0,
-            notes: '',
-            isFavorite: false,
-            inUse: false,
-            createdAt: now,
-            updatedAt: now,
+    const rows = useLiveQuery(async () => {
+        const [recipes, steps, moves] = await Promise.all([
+            db.recipes.orderBy('createdAt').reverse().toArray(),
+            db.steps.toArray(),
+            db.moves.toArray(),
+        ])
+        const moveMap = new Map(moves.map(m => [m.id, m]))
+
+        return recipes.map(r => {
+            const mySteps = steps
+                .filter(s => s.recipeId === r.id)
+                .sort((a, b) => a.order - b.order)
+            return {
+                recipe: r,
+                steps: mySteps,
+                route: mySteps
+                    .map(s => {
+                        const name = s.moveId ? moveMap.get(s.moveId)?.notation ?? '?' : '?'
+                        return s.inputNote ? `${name}(${s.inputNote})` : name
+                    })
+                    .join(' > '),
+            }
         })
-        setTitle('')
+    })
+
+    const editing = rows?.find(x => x.recipe.id === editingId)
+
+    const startEdit = (id: string) => {
+        setEditingId(id)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    const remove = async (id: string) => {
+        if (id === editingId) setEditingId(null)
+        await db.transaction('rw', db.recipes, db.steps, async () => {
+            await db.steps.where('recipeId').equals(id).delete()
+            await db.recipes.delete(id)
+        })
     }
 
     return (
         <section>
-            <div style={{ display: 'flex', gap: 8 }}>
-                <select value={kind} onChange={e => setKind(e.target.value as Recipe['kind'])}>
-                    <option value="combo">コンボ</option>
-                    <option value="link">連携</option>
-                    <option value="setplay">セットプレイ</option>
-                </select>
-                <input value={title} onChange={e => setTitle(e.target.value)} placeholder="例: 2MP > 2MP > 236HP" />
-                <button onClick={add}>追加</button>
-            </div>
-            <ul>
-                {recipes?.map(r => (
-                    <li key={r.id}>[{r.kind}] {r.title}
-                        <button onClick={() => db.recipes.delete(r.id)}>削除</button>
+            {editing ? (
+                <RecipeForm
+                    key={editing.recipe.id}
+                    editing={{ recipe: editing.recipe, steps: editing.steps }}
+                    onDone={() => setEditingId(null)}
+                />
+            ) : (
+                <RecipeForm key="new" />
+            )}
+
+            <ul style={{ paddingLeft: 0, listStyle: 'none' }}>
+                {rows?.map(({ recipe: r, route }) => (
+                    <li key={r.id} style={{
+                        padding: '8px 0',
+                        borderBottom: '1px solid #8884',
+                        opacity: r.id === editingId ? 0.5 : 1,
+                    }}>
+                        <div>
+                            <strong>{r.title}</strong>
+                            <button onClick={() => startEdit(r.id)} style={{ marginLeft: 8 }}>編集</button>
+                            <button onClick={() => remove(r.id)} style={{ marginLeft: 4 }}>削除</button>
+                        </div>
+                        <div style={{ fontSize: 13, opacity: 0.8 }}>
+                            {KIND_LABEL[r.kind]} / {HIT_LABEL[r.hitState]} / {POSITION_LABEL[r.position]}
+                            {' '}/ D{r.driveCost} SA{r.saCost}
+                            {r.damage !== undefined && ` / ${r.damage}ダメ`}
+                        </div>
+                        {route && <div style={{ fontSize: 13 }}>{route}</div>}
                     </li>
                 ))}
             </ul>
