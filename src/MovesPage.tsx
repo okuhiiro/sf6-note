@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId, CHARACTER_ID } from './db'
+import { db, newId, CHARACTER_ID, getMoves } from './db'
 
 import { LILY_SEED } from './seed/lilyMoves'
 
@@ -14,13 +14,7 @@ const fmt = (n?: number) => (n === undefined ? '-' : n > 0 ? `+${n}` : `${n}`)
 
 export default function MovesPage() {
     const [form, setForm] = useState<Form>(emptyForm)
-    const moves = useLiveQuery(async () => {
-        const list = await db.moves.where('characterId').equals(CHARACTER_ID).toArray()
-        return list.sort(
-            (a, b) =>
-                (a.sortOrder ?? Infinity) - (b.sortOrder ?? Infinity) || a.createdAt - b.createdAt,
-        )
-    })
+    const moves = useLiveQuery(getMoves)
 
     const set = (key: keyof Form) => (e: ChangeEvent<HTMLInputElement>) =>
         setForm({ ...form, [key]: e.target.value })
