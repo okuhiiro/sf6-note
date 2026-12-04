@@ -2,6 +2,8 @@ import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId, CHARACTER_ID } from './db'
 
+import { LILY_SEED } from './seed/lilyMoves'
+
 const emptyForm = { name: '', notation: '', startup: '', onHit: '', onBlock: '', damage: '' }
 type Form = typeof emptyForm
 
@@ -12,9 +14,13 @@ const fmt = (n?: number) => (n === undefined ? '-' : n > 0 ? `+${n}` : `${n}`)
 
 export default function MovesPage() {
     const [form, setForm] = useState<Form>(emptyForm)
-    const moves = useLiveQuery(() =>
-        db.moves.where('characterId').equals(CHARACTER_ID).sortBy('notation'),
-    )
+    const moves = useLiveQuery(async () => {
+        const list = await db.moves.where('characterId').equals(CHARACTER_ID).toArray()
+        return list.sort(
+            (a, b) =>
+                (a.sortOrder ?? Infinity) - (b.sortOrder ?? Infinity) || a.createdAt - b.createdAt,
+        )
+    })
 
     const set = (key: keyof Form) => (e: ChangeEvent<HTMLInputElement>) =>
         setForm({ ...form, [key]: e.target.value })
@@ -37,6 +43,35 @@ export default function MovesPage() {
         setForm(emptyForm)
     }
 
+    const importNormals = async () => {
+        const existing = await db.moves.where('characterId').equals(CHARACTER_ID).toArray()
+        const byNotation = new Map(existing.map(m => [m.notation, m]))
+        const now = Date.now()
+        let added = 0
+
+        await db.transaction('rw', db.moves, async () => {
+            for (const [i, m] of LILY_SEED.entries()) {
+                const found = byNotation.get(m.notation)
+                if (found) {
+                    // すでにある技は、表示順だけ更新
+                    await db.moves.update(found.id, { sortOrder: i + 1, updatedAt: now })
+                } else {
+                    await db.moves.add({
+                        ...m,
+                        sortOrder: i + 1,
+                        id: newId(),
+                        characterId: CHARACTER_ID,
+                        createdAt: now,
+                        updatedAt: now,
+                    })
+                    added++
+                }
+            }
+        })
+
+        alert(`${added}件追加し、並び順を公式に合わせました`)
+    }
+
     return (
         <section>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -47,7 +82,10 @@ export default function MovesPage() {
                 <input type="number" value={form.onHit} onChange={set('onHit')} placeholder="ヒット時F" />
                 <input type="number" value={form.onBlock} onChange={set('onBlock')} placeholder="ガード時F" />
             </div>
-            <button onClick={add} style={{ marginTop: 8 }}>追加</button>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <button onClick={add}>追加</button>
+                <button onClick={importNormals}>公式の通常技を取り込む</button>
+            </div>
 
             <table style={{ width: '100%', marginTop: 16, borderCollapse: 'collapse' }}>
                 <thead>

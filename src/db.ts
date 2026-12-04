@@ -37,6 +37,7 @@ export interface Move {
     onHit?: number        // ヒット時の有利F
     onBlock?: number      // ガード時の有利F
     damage?: number
+    sortOrder?: number    // 表示順(公式の並び)
     driveDelta?: number   // Dゲージの増減
     createdAt: number
     updatedAt: number
