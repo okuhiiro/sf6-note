@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Recipe } from './db'
+import { db, newId, CHARACTER_ID, type Recipe } from './db'
 
 export default function App() {
   const [title, setTitle] = useState('')
@@ -9,7 +9,22 @@ export default function App() {
 
   const add = async () => {
     if (!title.trim()) return
-    await db.recipes.add({ title, kind, createdAt: Date.now() })
+    const now = Date.now()
+    await db.recipes.add({
+      id: newId(),
+      characterId: CHARACTER_ID,
+      kind,
+      title,
+      hitState: 'normal',
+      position: 'center',
+      driveCost: 0,
+      saCost: 0,
+      notes: '',
+      isFavorite: false,
+      inUse: false,
+      createdAt: now,
+      updatedAt: now,
+    })
     setTitle('')
   }
 
@@ -28,7 +43,7 @@ export default function App() {
       <ul>
         {recipes?.map(r => (
           <li key={r.id}>[{r.kind}] {r.title}
-            <button onClick={() => db.recipes.delete(r.id!)}>削除</button>
+            <button onClick={() => db.recipes.delete(r.id)}>削除</button>
           </li>
         ))}
       </ul>
