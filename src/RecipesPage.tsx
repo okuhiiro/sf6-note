@@ -78,6 +78,11 @@ export default function RecipesPage() {
                             {r.damage !== undefined && ` / ${r.damage}ダメ`}
                         </div>
                         {route && <div style={{ fontSize: 13 }}>{route}</div>}
+                        {r.notes && (
+                            <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginTop: 4, opacity: 0.9 }}>
+                                {r.notes}
+                            </div>
+                        )}
                     </li>
                 ))}
             </ul>

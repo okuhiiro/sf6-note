@@ -26,6 +26,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
     const [driveCost, setDriveCost] = useState(r?.driveCost ?? 0)
     const [saCost, setSaCost] = useState(r?.saCost ?? 0)
     const [damage, setDamage] = useState(r?.damage?.toString() ?? '')
+    const [notes, setNotes] = useState(r?.notes ?? '')
     const [steps, setSteps] = useState<DraftStep[]>(
         editing?.steps.map(s => ({ key: s.id, moveId: s.moveId ?? '', inputNote: s.inputNote })) ?? [],
     )
@@ -53,6 +54,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
         const fields = {
             kind,
             title: title.trim() || autoTitle,
+            notes,
             starterMoveId: steps[0].moveId || undefined,
             hitState,
             position,
@@ -73,7 +75,6 @@ export default function RecipeForm({ editing, onDone }: Props) {
                     ...fields,
                     id: recipeId,
                     characterId: CHARACTER_ID,
-                    notes: '',
                     isFavorite: false,
                     inUse: false,
                     createdAt: now,
@@ -97,6 +98,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
         }
         setTitle('')
         setDamage('')
+        setNotes('')
         setSteps([])
     }
 
@@ -127,6 +129,9 @@ export default function RecipeForm({ editing, onDone }: Props) {
 
             <input value={title} onChange={e => setTitle(e.target.value)}
                 placeholder="タイトル(空欄なら手順から自動)" />
+
+            <textarea value={notes} onChange={e => setNotes(e.target.value)}
+                placeholder="説明(使いどころ、注意点など)" rows={3} />
 
             <ol style={{ margin: 0, paddingLeft: 20 }}>
                 {steps.map(s => (
