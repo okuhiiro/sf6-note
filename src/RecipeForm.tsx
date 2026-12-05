@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
     db, newId, CHARACTER_ID, getMoves,
     type Kind, type HitState, type Position, type Recipe, type Step,
 } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
+import { buildTree, routeText, toSegments } from './stepTree'
 
-// 保存前の手順(画面の中だけで使う)
-type DraftStep = { key: string; moveId: string; inputNote: string }
+// 保存前の手順(画面の中だけで使う)。parentKey は直前の手順の key('' なら先頭)
+type DraftStep = { key: string; parentKey: string; moveId: string; inputNote: string }
 
 type Props = {
     editing?: { recipe: Recipe; steps: Step[] } // 渡されたら編集モード
@@ -27,35 +28,87 @@ export default function RecipeForm({ editing, onDone }: Props) {
     const [saCost, setSaCost] = useState(r?.saCost ?? 0)
     const [damage, setDamage] = useState(r?.damage?.toString() ?? '')
     const [notes, setNotes] = useState(r?.notes ?? '')
-    const [steps, setSteps] = useState<DraftStep[]>(
-        editing?.steps.map(s => ({ key: s.id, moveId: s.moveId ?? '', inputNote: s.inputNote })) ?? [],
-    )
+    const [steps, setSteps] = useState<DraftStep[]>(() => {
+        if (!editing) return []
+        const ids = new Set(editing.steps.map(s => s.id))
+        return editing.steps.map(s => ({
+            key: s.id,
+            parentKey: s.parentId && ids.has(s.parentId) ? s.parentId : '',
+            moveId: s.moveId ?? '',
+            inputNote: s.inputNote,
+        }))
+    })
 
     if (moves && moves.length === 0) {
         return <p>先に「技マスタ」で技を登録してください。</p>
     }
 
-    const addStep = () =>
-        setSteps([...steps, { key: newId(), moveId: moves?.[0]?.id ?? '', inputNote: '' }])
+    // ある手順の次に続く手順(2つ以上なら分岐)
+    const childrenOf = (parentKey: string) => steps.filter(s => s.parentKey === parentKey)
+
+    // parentKey の手順の次に、手順を1つ足す(すでに続きがあれば分岐になる)
+    const addNext = (parentKey: string) =>
+        setSteps([...steps, { key: newId(), parentKey, moveId: moves?.[0]?.id ?? '', inputNote: '' }])
+
+    // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す
+    const addToEnd = () => {
+        let parentKey = ''
+        for (let first = childrenOf(parentKey)[0]; first; first = childrenOf(parentKey)[0]) {
+            parentKey = first.key
+        }
+        addNext(parentKey)
+    }
 
     const updateStep = (key: string, patch: Partial<DraftStep>) =>
         setSteps(steps.map(s => (s.key === key ? { ...s, ...patch } : s)))
 
-    const removeStep = (key: string) => setSteps(steps.filter(s => s.key !== key))
+    // 手順と、その後に続く手順をまとめて消す
+    const removeStep = (key: string) => {
+        const removed = new Set([key])
+        let changed = true
+        while (changed) {
+            changed = false
+            for (const s of steps) {
+                if (!removed.has(s.key) && removed.has(s.parentKey)) {
+                    removed.add(s.key)
+                    changed = true
+                }
+            }
+        }
+        setSteps(steps.filter(s => !removed.has(s.key)))
+    }
 
     const save = async () => {
         if (steps.length === 0) return
         const moveMap = new Map(moves?.map(m => [m.id, m]))
-        const autoTitle = steps.map(s => moveMap.get(s.moveId)?.notation ?? '?').join(' > ')
         const now = Date.now()
         const recipeId = r?.id ?? newId()
+
+        // 保存用の手順。order は同じ直前の手順を持つ中での順番
+        const siblingCount = new Map<string, number>()
+        const newSteps: Step[] = steps.map(s => {
+            const order = (siblingCount.get(s.parentKey) ?? 0) + 1
+            siblingCount.set(s.parentKey, order)
+            return {
+                id: s.key,
+                recipeId,
+                parentId: s.parentKey || undefined,
+                order,
+                moveId: s.moveId || undefined,
+                inputNote: s.inputNote,
+            }
+        })
+        const autoTitle = routeText(
+            toSegments(buildTree(newSteps)),
+            s => moveMap.get(s.moveId ?? '')?.notation ?? '?',
+        )
 
         // 新規でも編集でも共通の項目
         const fields = {
             kind,
             title: title.trim() || autoTitle,
             notes,
-            starterMoveId: steps[0].moveId || undefined,
+            starterMoveId: childrenOf('')[0]?.moveId || undefined, // 先頭の手順
             hitState,
             position,
             driveCost,
@@ -81,15 +134,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
                 })
             }
             // どちらも、今の手順を入れる
-            await db.steps.bulkAdd(
-                steps.map((s, i) => ({
-                    id: s.key,
-                    recipeId,
-                    order: i + 1,
-                    moveId: s.moveId || undefined,
-                    inputNote: s.inputNote,
-                })),
-            )
+            await db.steps.bulkAdd(newSteps)
         })
 
         if (r) {
@@ -100,6 +145,37 @@ export default function RecipeForm({ editing, onDone }: Props) {
         setDamage('')
         setNotes('')
         setSteps([])
+    }
+
+    // 手順1行分: 1行目に技、2行目にメモと操作ボタン
+    const row = (s: DraftStep, depth: number, mark: string) => (
+        <div key={s.key} style={{ paddingLeft: depth * 16, display: 'grid', gap: 4, marginBottom: 8 }}>
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                {mark && <span style={{ opacity: 0.6 }}>{mark}</span>}
+                <select value={s.moveId} onChange={e => updateStep(s.key, { moveId: e.target.value })}
+                    style={{ flex: 1, minWidth: 0 }}>
+                    {moves?.map(m => <option key={m.id} value={m.id}>{m.notation} {m.name}</option>)}
+                </select>
+            </div>
+            <div style={{ display: 'flex', gap: 4, paddingLeft: mark ? 16 : 0 }}>
+                <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
+                    placeholder="メモ(目押し等)" style={{ flex: 1, minWidth: 0 }} />
+                <button onClick={() => addNext(s.key)} title="この手順の次に足す">＋続き</button>
+                <button onClick={() => addNext(s.parentKey)} title="この手順と入れ替えられる技を足す">＋分岐</button>
+                <button onClick={() => removeStep(s.key)} title="この手順と、その後の手順を消す">×</button>
+            </div>
+        </div>
+    )
+
+    // 手順を木の形で並べる。分岐した枝は1段ずらし、├ └ を付ける
+    const renderLevel = (parentKey: string, depth: number): ReactNode[] => {
+        const kids = childrenOf(parentKey)
+        const branching = kids.length > 1
+        return kids.flatMap((s, i) => {
+            const d = branching ? depth + 1 : depth
+            const mark = branching ? (i === kids.length - 1 ? '└' : '├') : ''
+            return [row(s, d, mark), ...renderLevel(s.key, d)]
+        })
     }
 
     return (
@@ -133,21 +209,10 @@ export default function RecipeForm({ editing, onDone }: Props) {
             <textarea value={notes} onChange={e => setNotes(e.target.value)}
                 placeholder="説明(使いどころ、注意点など)" rows={3} />
 
-            <ol style={{ margin: 0, paddingLeft: 20 }}>
-                {steps.map(s => (
-                    <li key={s.key} style={{ marginBottom: 4 }}>
-                        <select value={s.moveId} onChange={e => updateStep(s.key, { moveId: e.target.value })}>
-                            {moves?.map(m => <option key={m.id} value={m.id}>{m.notation} {m.name}</option>)}
-                        </select>
-                        <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
-                            placeholder="メモ(目押し等)" style={{ width: 120, marginLeft: 4 }} />
-                        <button onClick={() => removeStep(s.key)} style={{ marginLeft: 4 }}>×</button>
-                    </li>
-                ))}
-            </ol>
+            <div>{renderLevel('', 0)}</div>
 
             <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={addStep}>手順を追加</button>
+                <button onClick={addToEnd}>手順を追加</button>
                 <button onClick={save} disabled={steps.length === 0}>{r ? '更新' : '保存'}</button>
                 {r && <button onClick={onDone}>キャンセル</button>}
             </div>

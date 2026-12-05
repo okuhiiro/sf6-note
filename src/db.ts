@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { linearToTree } from './stepTree'
 
 // ---- 選択肢の型 ----
 export type Kind = 'combo' | 'link' | 'setplay'
@@ -46,7 +47,8 @@ export interface Move {
 export interface Step {
     id: string
     recipeId: string
-    order: number           // 何番目の手順か
+    parentId?: string       // 直前の手順(なければ先頭)
+    order: number           // 同じ直前の手順を持つ中での順番(分岐の並び)
     moveId?: string
     inputNote: string       // 入力メモ(例: 目押し、ディレイ)
     gapFrames?: number      // 連携の隙間F
@@ -89,6 +91,12 @@ db.version(3).stores({
     steps: 'id, recipeId, [recipeId+order]',
     tags: 'id, &name',
     recipeTags: 'id, recipeId, tagId, &[recipeId+tagId]',
+})
+
+// v4: 手順を分岐できる木構造に(parentId を追加)。既存の手順は一本道に変換
+db.version(4).stores({}).upgrade(async tx => {
+    const steps = (await tx.table('steps').toArray()) as Step[]
+    await tx.table('steps').bulkPut(linearToTree(steps))
 })
 
 export const newId = () => crypto.randomUUID()

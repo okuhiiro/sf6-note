@@ -1,8 +1,10 @@
 import { db, type Move, type Recipe, type Step, type Tag, type RecipeTag } from './db'
+import { linearToTree } from './stepTree'
+import { groupBy } from './util'
 
 // ファイルの目印と形式のバージョン(データの形を変えたら上げる)
 const APP_ID = 'sf6-combo-note'
-const FORMAT_VERSION = 1
+const FORMAT_VERSION = 2 // 2: 手順の分岐(parentId)に対応
 
 export type BackupData = {
     moves: Move[]
@@ -91,7 +93,10 @@ export const parseBackup = (text: string): BackupData => {
     if (!isObject(data) || !keys.every(k => isRecordList(data[k]))) {
         throw new Error('ファイルの中身が正しくありません')
     }
-    return data as unknown as BackupData
+    const result = data as unknown as BackupData
+    // 形式1(分岐なし)のファイルは、手順を一本道の木に変換する
+    if (json.formatVersion < 2) result.steps = linearToTree(result.steps)
+    return result
 }
 
 // ---- 置き換え: 全部消してファイルの内容を入れる ----
@@ -116,15 +121,6 @@ export const clearAll = async () => {
 }
 
 // ---- マージ: 新しいほうを残し、ないものを追加する ----
-
-const groupBy = <T>(list: T[], key: (x: T) => string) => {
-    const map = new Map<string, T[]>()
-    for (const x of list) {
-        const k = key(x)
-        map.set(k, [...(map.get(k) ?? []), x])
-    }
-    return map
-}
 
 export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
     const result: MergeResult = { added: 0, updated: 0, kept: 0, addedMoves: 0 }

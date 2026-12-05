@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, getMoves } from './db'
+import { db, getMoves, type Step } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
+import { buildTree, toSegments } from './stepTree'
+import RouteView from './RouteView'
 
 export default function RecipesPage() {
     // 編集中のレシピの id(null なら新規登録モード)
@@ -13,12 +15,10 @@ export default function RecipesPage() {
     const moves = useLiveQuery(getMoves)
 
     const rows = useLiveQuery(async () => {
-        const [recipes, steps, moves] = await Promise.all([
+        const [recipes, steps] = await Promise.all([
             db.recipes.orderBy('createdAt').reverse().toArray(),
             db.steps.toArray(),
-            db.moves.toArray(),
         ])
-        const moveMap = new Map(moves.map(m => [m.id, m]))
 
         return recipes.map(r => {
             const mySteps = steps
@@ -27,17 +27,19 @@ export default function RecipesPage() {
             return {
                 recipe: r,
                 steps: mySteps,
-                route: mySteps
-                    .map(s => {
-                        const name = s.moveId ? moveMap.get(s.moveId)?.notation ?? '?' : '?'
-                        return s.inputNote ? `${name}(${s.inputNote})` : name
-                    })
-                    .join(' > '),
+                tree: toSegments(buildTree(mySteps)),
             }
         })
     })
 
     const editing = rows?.find(x => x.recipe.id === editingId)
+
+    // 手順の表示名(例: 2MP(目押し))
+    const moveMap = new Map(moves?.map(m => [m.id, m]))
+    const labelOf = (s: Step) => {
+        const name = moveMap.get(s.moveId ?? '')?.notation ?? '?'
+        return s.inputNote ? `${name}(${s.inputNote})` : name
+    }
 
     // 登録済みレシピで使われている始動技だけを、技マスタの順番で
     const starterIds = new Set(rows?.map(x => x.recipe.starterMoveId))
@@ -77,7 +79,7 @@ export default function RecipesPage() {
             </div>
 
             <ul style={{ paddingLeft: 0, listStyle: 'none' }}>
-                {visible.map(({ recipe: r, route }) => (
+                {visible.map(({ recipe: r, tree }) => (
                     <li key={r.id} style={{
                         padding: '8px 0',
                         borderBottom: '1px solid #8884',
@@ -93,7 +95,11 @@ export default function RecipesPage() {
                             {' '}/ D{r.driveCost} SA{r.saCost}
                             {r.damage !== undefined && ` / ${r.damage}ダメ`}
                         </div>
-                        {route && <div style={{ fontSize: 13 }}>{route}</div>}
+                        {tree.length > 0 && (
+                            <div style={{ fontSize: 13 }}>
+                                <RouteView segments={tree} label={labelOf} />
+                            </div>
+                        )}
                         {r.notes && (
                             <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginTop: 4, opacity: 0.9 }}>
                                 {r.notes}

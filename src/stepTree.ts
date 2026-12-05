@@ -1,0 +1,60 @@
+import type { Step } from './db'
+import { groupBy } from './util'
+
+// 手順の木: 各手順と、その次に続く手順(2つ以上なら分岐)
+export type StepNode = { step: Step; children: StepNode[] }
+
+// 表示用のまとまり: 分岐のない一本道の部分と、その後の分岐
+export type Segment = { steps: Step[]; branches: Segment[] }
+
+// parentId をたどって木を作る(親が見つからない手順は先頭扱い)
+export const buildTree = (steps: Step[]): StepNode[] => {
+    const ids = new Set(steps.map(s => s.id))
+    const byParent = groupBy(steps, s => (s.parentId && ids.has(s.parentId) ? s.parentId : ''))
+    const visited = new Set<string>() // 壊れたデータでの無限ループ防止
+
+    const make = (parentKey: string): StepNode[] => {
+        const kids = [...(byParent.get(parentKey) ?? [])].sort((a, b) => a.order - b.order)
+        const nodes: StepNode[] = []
+        for (const s of kids) {
+            if (visited.has(s.id)) continue
+            visited.add(s.id)
+            nodes.push({ step: s, children: make(s.id) })
+        }
+        return nodes
+    }
+    return make('')
+}
+
+// 分岐のない部分をつなげて、表示用のまとまりにする
+export const toSegments = (nodes: StepNode[]): Segment[] =>
+    nodes.map(n => {
+        const chain = [n.step]
+        let cur = n
+        while (cur.children.length === 1) {
+            cur = cur.children[0]
+            chain.push(cur.step)
+        }
+        return { steps: chain, branches: toSegments(cur.children) }
+    })
+
+// 1行の文字にする(例: 5LK > 5LP > (623HP / 236HP > j.PP))
+export const routeText = (segments: Segment[], label: (s: Step) => string): string =>
+    segments
+        .map(seg => {
+            const head = seg.steps.map(label).join(' > ')
+            return seg.branches.length > 0 ? `${head} > (${routeText(seg.branches, label)})` : head
+        })
+        .join(' / ')
+
+// 分岐のない古い形式(order が 1, 2, 3…)の手順を、一本道の木に変換する
+export const linearToTree = (steps: Step[]): Step[] => {
+    const result: Step[] = []
+    for (const list of groupBy(steps, s => s.recipeId).values()) {
+        const sorted = [...list].sort((a, b) => a.order - b.order)
+        sorted.forEach((s, i) => {
+            result.push({ ...s, parentId: i === 0 ? undefined : sorted[i - 1].id, order: 1 })
+        })
+    }
+    return result
+}
