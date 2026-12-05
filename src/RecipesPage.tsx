@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from './db'
+import { db, getMoves } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
 import RecipeForm from './RecipeForm'
+import RecipeFilter from './RecipeFilter'
+import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
 
 export default function RecipesPage() {
     // 編集中のレシピの id(null なら新規登録モード)
     const [editingId, setEditingId] = useState<string | null>(null)
+    const [filter, setFilter] = useState<Filter>(emptyFilter)
+    const moves = useLiveQuery(getMoves)
 
     const rows = useLiveQuery(async () => {
         const [recipes, steps, moves] = await Promise.all([
@@ -35,6 +39,13 @@ export default function RecipesPage() {
 
     const editing = rows?.find(x => x.recipe.id === editingId)
 
+    // 登録済みレシピで使われている始動技だけを、技マスタの順番で
+    const starterIds = new Set(rows?.map(x => x.recipe.starterMoveId))
+    const starters = moves?.filter(m => starterIds.has(m.id)) ?? []
+
+    // 条件に合うレシピだけ
+    const visible = rows?.filter(x => matchesFilter(x.recipe, filter)) ?? []
+
     const startEdit = (id: string) => {
         setEditingId(id)
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -60,8 +71,13 @@ export default function RecipesPage() {
                 <RecipeForm key="new" />
             )}
 
+            <RecipeFilter filter={filter} onChange={setFilter} starters={starters} />
+            <div style={{ fontSize: 13, opacity: 0.8 }}>
+                {isFiltering(filter) ? `${visible.length}件 / 全${rows?.length ?? 0}件` : `全${rows?.length ?? 0}件`}
+            </div>
+
             <ul style={{ paddingLeft: 0, listStyle: 'none' }}>
-                {rows?.map(({ recipe: r, route }) => (
+                {visible.map(({ recipe: r, route }) => (
                     <li key={r.id} style={{
                         padding: '8px 0',
                         borderBottom: '1px solid #8884',

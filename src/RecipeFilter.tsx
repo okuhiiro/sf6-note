@@ -1,0 +1,51 @@
+import type { Move } from './db'
+import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
+import { emptyFilter, isFiltering, type Filter } from './filter'
+
+type Props = {
+    filter: Filter
+    onChange: (f: Filter) => void
+    starters: Move[] // 始動技の候補
+}
+
+export default function RecipeFilter({ filter, onChange, starters }: Props) {
+    // 1つの条件だけを書き換える
+    const set = <K extends keyof Filter>(key: K, value: Filter[K]) =>
+        onChange({ ...filter, [key]: value })
+
+    return (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '16px 0 8px' }}>
+            <select value={filter.kind} onChange={e => set('kind', e.target.value as Filter['kind'])}>
+                <option value="">種別: すべて</option>
+                {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+
+            <select value={filter.starterMoveId} onChange={e => set('starterMoveId', e.target.value)}>
+                <option value="">始動技: すべて</option>
+                {starters.map(m => <option key={m.id} value={m.id}>{m.notation} {m.name}</option>)}
+            </select>
+
+            <select value={filter.hitState} onChange={e => set('hitState', e.target.value as Filter['hitState'])}>
+                <option value="">ヒット: すべて</option>
+                {Object.entries(HIT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+
+            <select value={filter.position} onChange={e => set('position', e.target.value as Filter['position'])}>
+                <option value="">位置: すべて</option>
+                {Object.entries(POSITION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+
+            <select value={filter.maxDrive} onChange={e => set('maxDrive', e.target.value)}>
+                <option value="">Dゲージ: 指定なし</option>
+                {[0, 1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>D{n}本以下</option>)}
+            </select>
+
+            <select value={filter.maxSa} onChange={e => set('maxSa', e.target.value)}>
+                <option value="">SA: 指定なし</option>
+                {[0, 1, 2, 3].map(n => <option key={n} value={n}>SA{n}本以下</option>)}
+            </select>
+
+            <button onClick={() => onChange(emptyFilter)} disabled={!isFiltering(filter)}>クリア</button>
+        </div>
+    )
+}
