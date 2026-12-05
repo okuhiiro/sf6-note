@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { exportBackup, mergeBackup, parseBackup, replaceAll } from './backup'
+import { clearAll, exportBackup, mergeBackup, parseBackup, replaceAll } from './backup'
 
 type Mode = 'merge' | 'replace'
 
@@ -49,6 +49,16 @@ export default function SettingsPage() {
         }
     }
 
+    const onClear = async () => {
+        const ok = window.confirm(
+            '技マスタ・レシピ・手順・タグをすべて削除します。元に戻せません。\n' +
+            '必要なら先に「JSON を書き出す」で保存してください。\n\n削除してよろしいですか?',
+        )
+        if (!ok) return
+        await clearAll()
+        setMessage('すべてのデータを削除しました')
+    }
+
     return (
         <section style={{ display: 'grid', gap: 24 }}>
             <div>
@@ -74,6 +84,12 @@ export default function SettingsPage() {
                     onChange={onFile}
                     style={{ display: 'none' }}
                 />
+            </div>
+
+            <div>
+                <h2 style={{ fontSize: 18, margin: 0 }}>データの削除</h2>
+                <p style={note}>この端末に保存した技マスタ・レシピ・手順・タグをすべて削除します。元に戻せません。</p>
+                <button onClick={onClear} style={{ color: '#d33', borderColor: '#d33' }}>すべてのデータを削除</button>
             </div>
 
             {message && <p role="status" style={{ margin: 0 }}>{message}</p>}

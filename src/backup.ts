@@ -107,6 +107,14 @@ export const replaceAll = async (data: BackupData) => {
     })
 }
 
+// ---- 全削除: すべてのテーブルを空にする ----
+
+export const clearAll = async () => {
+    await db.transaction('rw', allTables(), async () => {
+        for (const table of allTables()) await table.clear()
+    })
+}
+
 // ---- マージ: 新しいほうを残し、ないものを追加する ----
 
 const groupBy = <T>(list: T[], key: (x: T) => string) => {
