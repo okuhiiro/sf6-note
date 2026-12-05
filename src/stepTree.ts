@@ -58,3 +58,22 @@ export const linearToTree = (steps: Step[]): Step[] => {
     }
     return result
 }
+
+// 最初の枝だけをたどった一本道(一覧の要約表示用)
+export const mainPath = (segments: Segment[]): Step[] => {
+    const path: Step[] = []
+    let segs = segments
+    while (segs.length > 0) {
+        path.push(...segs[0].steps)
+        segs = segs[0].branches
+    }
+    return path
+}
+
+// 手順の総数(分岐した枝も含む)
+export const countSteps = (segments: Segment[]): number =>
+    segments.reduce((n, seg) => n + seg.steps.length + countSteps(seg.branches), 0)
+
+// どこかで分岐しているか
+export const hasBranch = (segments: Segment[]) =>
+    segments.length > 1 || segments.some(seg => seg.branches.length > 0)
