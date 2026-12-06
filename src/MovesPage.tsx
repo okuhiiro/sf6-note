@@ -7,7 +7,7 @@ import { LILY_SEED } from './seed/lilyMoves'
 // 入力欄の値(入力中は文字列で持つ)
 const emptyForm = {
     notation: '', name: '', startup: '', active: '', recovery: '',
-    onHit: '', onBlock: '', damage: '', notes: '',
+    onHit: '', onBlock: '', damage: '', cancel: '', notes: '',
 }
 type Form = typeof emptyForm
 
@@ -28,6 +28,7 @@ const toForm = (m: Move): Form => ({
     onHit: toStr(m.onHit),
     onBlock: toStr(m.onBlock),
     damage: toStr(m.damage),
+    cancel: m.cancel ?? '',
     notes: m.notes ?? '',
 })
 
@@ -48,6 +49,7 @@ const frameText = (m: Move) =>
         m.onHit !== undefined && `ヒット ${fmt(m.onHit)}`,
         m.onBlock !== undefined && `ガード ${fmt(m.onBlock)}`,
         m.damage !== undefined && `${m.damage}ダメ`,
+        m.cancel && `キャンセル ${m.cancel}`,
     ]
         .filter(Boolean)
         .join(' / ') || 'フレーム未入力'
@@ -93,6 +95,7 @@ export default function MovesPage() {
             onHit: toNum(form.onHit),
             onBlock: toNum(form.onBlock),
             damage: toNum(form.damage),
+            cancel: form.cancel.trim() || undefined,
             notes: form.notes.trim() || undefined,
             updatedAt: now,
         }
@@ -119,9 +122,10 @@ export default function MovesPage() {
             for (const [i, m] of LILY_SEED.entries()) {
                 const found = byNotation.get(m.notation)
                 if (found) {
-                    // すでにある技は、表示順と公式の備考を最新にする(自分のメモはそのまま)
+                    // すでにある技は、表示順・キャンセル欄・公式の備考を最新にする(自分のメモはそのまま)
                     await db.moves.update(found.id, {
                         sortOrder: i + 1,
+                        cancel: m.cancel,
                         officialNotes: m.officialNotes,
                         // 前の版でメモ欄に入れていた公式の備考は、公式の欄に移したので消す
                         ...(found.notes && found.notes === m.officialNotes ? { notes: undefined } : {}),
@@ -141,7 +145,7 @@ export default function MovesPage() {
             }
         })
 
-        alert(`${added}件追加し、並び順と公式の備考を最新にしました`)
+        alert(`${added}件追加し、並び順・キャンセル欄・公式の備考を最新にしました`)
     }
 
     return (
@@ -156,6 +160,7 @@ export default function MovesPage() {
                 {field('硬直F', 'recovery', '', true)}
                 {field('ヒット時F', 'onHit', '', true)}
                 {field('ガード時F', 'onBlock', '', true)}
+                {field('キャンセル', 'cancel', '例: C / SA / SA3')}
             </div>
             {editing?.officialNotes && (
                 <div style={{ ...officialStyle, marginTop: 8 }}>

@@ -39,6 +39,7 @@ export interface Move {
     onBlock?: number      // ガード時の有利F
     damage?: number
     sortOrder?: number    // 表示順(公式の並び)
+    cancel?: string       // 公式のキャンセル欄(C / SA / SA2 / SA3 / ※)
     officialNotes?: string // 公式の備考(取り込みのたびに最新に更新)
     notes?: string        // 自分のメモ
     driveDelta?: number   // Dゲージの増減

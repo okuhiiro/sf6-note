@@ -188,7 +188,20 @@ export const LILY_NOTES: Record<string, string[]> = {
   'DRC': ['必殺技キャンセル可能な攻撃のヒット中に', '暗転9F', '10F目から攻撃行動、25F目からパリィ以外の行動でキャンセル可'],
 }
 
-// 取り込み用: 公式ページの並び順。公式の備考(officialNotes)を付ける
+// 公式フレームデータの「キャンセル」欄(空欄の技は載せていない)
+//   C / SA / SA2 / SA3 は公式の表記のまま。※ は条件付き(詳細は備考)
+export const LILY_CANCEL: Record<string, string> = {
+  '5LP': 'C', '5LK': 'C', '5MK': 'C', '5HP': 'C',
+  '2LP': 'C', '2MP': 'SA', '2MK': 'C', '2HP': 'C',
+  'j.MP': 'C',
+  '4HP': 'C', 'j.MP>MP': '※', '6HP': 'C',
+  '214LP': 'SA3', '214MP': 'SA3', '214HP': 'SA3', '214PP': 'SA2',
+  '236LK+MK': '※', '236MK+HK': '※', '[風]236LK+MK': '※', '[風]236MK+HK': '※',
+  '623PP': '※', '[風]623PP': '※',
+  'MPMK': '※', 'PDR': '※', 'DRC': '※',
+}
+
+// 取り込み用: 公式ページの並び順。キャンセル欄(cancel)と公式の備考(officialNotes)を付ける
 export const LILY_SEED: SeedMove[] = [
   ...LILY_NORMALS,
   ...LILY_UNIQUE,
@@ -198,5 +211,6 @@ export const LILY_SEED: SeedMove[] = [
   ...LILY_SYSTEM,
 ].map(m => ({
   ...m,
+  cancel: LILY_CANCEL[m.notation],
   officialNotes: LILY_NOTES[m.notation]?.join('\n'),
 }))
