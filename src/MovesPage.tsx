@@ -4,13 +4,37 @@ import { db, newId, CHARACTER_ID, getMoves, type Move } from './db'
 
 import { LILY_SEED } from './seed/lilyMoves'
 
-const emptyForm = { name: '', notation: '', startup: '', onHit: '', onBlock: '', damage: '' }
+// 入力欄の値(入力中は文字列で持つ)
+const emptyForm = {
+    notation: '', name: '', startup: '', active: '', recovery: '',
+    onHit: '', onBlock: '', damage: '', notes: '',
+}
 type Form = typeof emptyForm
 
 // 空欄なら undefined、それ以外は数値に変換
 const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s))
+// 数値を入力欄用の文字列に(未入力なら空欄)
+const toStr = (n?: number) => (n === undefined ? '' : String(n))
 // +3 / -2 の形で表示
 const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`)
+
+// 登録済みの技を、入力欄の値に変換(編集用)
+const toForm = (m: Move): Form => ({
+    notation: m.notation,
+    name: m.name,
+    startup: toStr(m.startup),
+    active: toStr(m.active),
+    recovery: toStr(m.recovery),
+    onHit: toStr(m.onHit),
+    onBlock: toStr(m.onBlock),
+    damage: toStr(m.damage),
+    notes: m.notes ?? '',
+})
+
+// 公式の備考: 小さく薄い文字
+const officialStyle = { fontSize: 12, opacity: 0.7, whiteSpace: 'pre-wrap' as const }
+// 自分のメモ: 左に線を付けて公式と区別する
+const memoStyle = { fontSize: 13, whiteSpace: 'pre-wrap' as const, borderLeft: '3px solid #8888', paddingLeft: 8 }
 
 // 入力欄を画面幅に収める(グリッドの中で縮めるようにする)
 const inputStyle = { width: '100%', minWidth: 0, boxSizing: 'border-box' as const }
@@ -30,30 +54,62 @@ const frameText = (m: Move) =>
 
 export default function MovesPage() {
     const [form, setForm] = useState<Form>(emptyForm)
+    const [editingId, setEditingId] = useState<string | null>(null) // null なら新規追加
     const moves = useLiveQuery(getMoves)
+    const editing = moves?.find(m => m.id === editingId) // 編集中の技(公式の備考の表示用)
 
-    const set = (key: keyof Form) => (e: ChangeEvent<HTMLInputElement>) =>
+    const set = (key: keyof Form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
         setForm({ ...form, [key]: e.target.value })
 
-    const add = async () => {
-        if (!form.name.trim() || !form.notation.trim()) return
-        const now = Date.now()
-        await db.moves.add({
-            id: newId(),
-            characterId: CHARACTER_ID,
-            name: form.name.trim(),
-            notation: form.notation.trim(),
-            startup: toNum(form.startup),
-            onHit: toNum(form.onHit),
-            onBlock: toNum(form.onBlock),
-            damage: toNum(form.damage),
-            createdAt: now,
-            updatedAt: now,
-        })
+    // 見出し付きの入力欄(値が入っていても何の欄か分かるように)
+    const field = (title: string, key: keyof Form, placeholder: string, numeric = false) => (
+        <label style={{ display: 'grid', gap: 2, fontSize: 12, minWidth: 0 }}>
+            <span style={{ opacity: 0.7 }}>{title}</span>
+            <input type={numeric ? 'number' : 'text'} value={form[key]} onChange={set(key)}
+                placeholder={placeholder} style={inputStyle} />
+        </label>
+    )
+
+    const startEdit = (m: Move) => {
+        setEditingId(m.id)
+        setForm(toForm(m))
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    const cancelEdit = () => {
+        setEditingId(null)
         setForm(emptyForm)
     }
 
-    const importNormals = async () => {
+    const save = async () => {
+        if (!form.name.trim() || !form.notation.trim()) return
+        const now = Date.now()
+        const fields = {
+            name: form.name.trim(),
+            notation: form.notation.trim(),
+            startup: toNum(form.startup),
+            active: toNum(form.active),
+            recovery: toNum(form.recovery),
+            onHit: toNum(form.onHit),
+            onBlock: toNum(form.onBlock),
+            damage: toNum(form.damage),
+            notes: form.notes.trim() || undefined,
+            updatedAt: now,
+        }
+        if (editingId) {
+            await db.moves.update(editingId, fields)
+        } else {
+            await db.moves.add({ ...fields, id: newId(), characterId: CHARACTER_ID, createdAt: now })
+        }
+        cancelEdit()
+    }
+
+    const remove = async (id: string) => {
+        if (id === editingId) cancelEdit()
+        await db.moves.delete(id)
+    }
+
+    const importOfficial = async () => {
         const existing = await db.moves.where('characterId').equals(CHARACTER_ID).toArray()
         const byNotation = new Map(existing.map(m => [m.notation, m]))
         const now = Date.now()
@@ -63,8 +119,14 @@ export default function MovesPage() {
             for (const [i, m] of LILY_SEED.entries()) {
                 const found = byNotation.get(m.notation)
                 if (found) {
-                    // すでにある技は、表示順だけ更新
-                    await db.moves.update(found.id, { sortOrder: i + 1, updatedAt: now })
+                    // すでにある技は、表示順と公式の備考を最新にする(自分のメモはそのまま)
+                    await db.moves.update(found.id, {
+                        sortOrder: i + 1,
+                        officialNotes: m.officialNotes,
+                        // 前の版でメモ欄に入れていた公式の備考は、公式の欄に移したので消す
+                        ...(found.notes && found.notes === m.officialNotes ? { notes: undefined } : {}),
+                        updatedAt: now,
+                    })
                 } else {
                     await db.moves.add({
                         ...m,
@@ -79,36 +141,57 @@ export default function MovesPage() {
             }
         })
 
-        alert(`${added}件追加し、並び順を公式に合わせました`)
+        alert(`${added}件追加し、並び順と公式の備考を最新にしました`)
     }
 
     return (
         <section>
+            {editingId && <strong style={{ display: 'block', marginBottom: 8 }}>編集中: {form.notation}</strong>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-                <input value={form.notation} onChange={set('notation')} placeholder="表記(例: 2MP)" style={inputStyle} />
-                <input value={form.name} onChange={set('name')} placeholder="技名(例: しゃがみ中P)" style={inputStyle} />
-                <input type="number" value={form.startup} onChange={set('startup')} placeholder="発生F" style={inputStyle} />
-                <input type="number" value={form.damage} onChange={set('damage')} placeholder="ダメージ" style={inputStyle} />
-                <input type="number" value={form.onHit} onChange={set('onHit')} placeholder="ヒット時F" style={inputStyle} />
-                <input type="number" value={form.onBlock} onChange={set('onBlock')} placeholder="ガード時F" style={inputStyle} />
+                {field('表記', 'notation', '例: 2MP')}
+                {field('技名', 'name', '例: しゃがみ中P')}
+                {field('発生F', 'startup', '', true)}
+                {field('ダメージ', 'damage', '', true)}
+                {field('持続F', 'active', '', true)}
+                {field('硬直F', 'recovery', '', true)}
+                {field('ヒット時F', 'onHit', '', true)}
+                {field('ガード時F', 'onBlock', '', true)}
             </div>
+            {editing?.officialNotes && (
+                <div style={{ ...officialStyle, marginTop: 8 }}>
+                    <div style={{ fontWeight: 600 }}>公式の備考</div>
+                    {editing.officialNotes}
+                </div>
+            )}
+            <textarea value={form.notes} onChange={set('notes')} placeholder="自分のメモ(使いどころ、注意点など)"
+                rows={3} style={{ ...inputStyle, marginTop: 8 }} />
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                <button onClick={add}>追加</button>
-                <button onClick={importNormals}>公式の通常技を取り込む</button>
+                <button onClick={save}>{editingId ? '更新' : '追加'}</button>
+                {editingId && <button onClick={cancelEdit}>キャンセル</button>}
+                {!editingId && <button onClick={importOfficial}>公式データを取り込む</button>}
             </div>
 
             <div style={{ fontSize: 13, opacity: 0.8, marginTop: 16 }}>全{moves?.length ?? 0}技</div>
             <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 8 }}>
                 {moves?.map(m => (
-                    <li key={m.id} style={{ border: '1px solid #8884', borderRadius: 8, padding: '8px 12px' }}>
-                        {/* 1行目: 表記・技名・削除 */}
+                    <li key={m.id} style={{
+                        border: '1px solid #8884',
+                        borderRadius: 8,
+                        padding: '8px 12px',
+                        opacity: m.id === editingId ? 0.5 : 1,
+                    }}>
+                        {/* 1行目: 表記・技名・操作 */}
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                             <strong style={{ whiteSpace: 'nowrap' }}>{m.notation}</strong>
                             <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>{m.name}</span>
-                            <button onClick={() => db.moves.delete(m.id)}>削除</button>
+                            <button onClick={() => startEdit(m)}>編集</button>
+                            <button onClick={() => remove(m.id)}>削除</button>
                         </div>
                         {/* 2行目: フレーム */}
                         <div style={{ fontSize: 13, opacity: 0.8, marginTop: 2 }}>{frameText(m)}</div>
+                        {/* 3行目以降: 公式の備考と自分のメモ */}
+                        {m.officialNotes && <div style={{ ...officialStyle, marginTop: 4 }}>{m.officialNotes}</div>}
+                        {m.notes && <div style={{ ...memoStyle, marginTop: 6 }}>{m.notes}</div>}
                     </li>
                 ))}
             </ul>
