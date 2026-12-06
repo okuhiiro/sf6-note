@@ -121,21 +121,28 @@ export default function MovesPage() {
         const byNotation = new Map(existing.map(m => [m.notation, m]))
         const now = Date.now()
         let added = 0
+        let updated = 0
 
         await db.transaction('rw', db.moves, async () => {
             for (const [i, m] of LILY_SEED.entries()) {
                 const found = byNotation.get(m.notation)
                 if (found) {
-                    // すでにある技は、表示順・分類・キャンセル欄・公式の備考を最新にする(自分のメモはそのまま)
-                    await db.moves.update(found.id, {
-                        sortOrder: i + 1,
-                        category: m.category,
-                        cancel: m.cancel,
-                        officialNotes: m.officialNotes,
-                        // 前の版でメモ欄に入れていた公式の備考は、公式の欄に移したので消す
-                        ...(found.notes && found.notes === m.officialNotes ? { notes: undefined } : {}),
-                        updatedAt: now,
-                    })
+                    // すでにある技は、表示順・分類・キャンセル欄・公式の備考のうち、
+                    // 実際に違う項目だけを最新にする(自分のメモはそのまま)
+                    const changes: Partial<Move> = {}
+                    if (found.sortOrder !== i + 1) changes.sortOrder = i + 1
+                    if (found.category !== m.category) changes.category = m.category
+                    if (found.cancel !== m.cancel) changes.cancel = m.cancel
+                    if (found.officialNotes !== m.officialNotes) changes.officialNotes = m.officialNotes
+                    // 前の版でメモ欄に入れていた公式の備考は、公式の欄に移したので消す
+                    if (found.notes && found.notes === m.officialNotes) changes.notes = undefined
+
+                    // 何も変わらない技は更新日時も変えない
+                    // (変えると、端末間のマージでこちらが「新しい」と判定され、相手側のメモを上書きしてしまう)
+                    if (Object.keys(changes).length > 0) {
+                        await db.moves.update(found.id, { ...changes, updatedAt: now })
+                        updated++
+                    }
                 } else {
                     await db.moves.add({
                         ...m,
@@ -150,7 +157,7 @@ export default function MovesPage() {
             }
         })
 
-        alert(`${added}件追加し、並び順・分類・キャンセル欄・公式の備考を最新にしました`)
+        alert(`${added}件追加、${updated}件を公式の最新に更新しました(変更のない技はそのまま)`)
     }
 
     return (
