@@ -1,4 +1,4 @@
-import type { Kind, HitState, Position } from './db'
+import type { Kind, HitState, Position, MoveCategory } from './db'
 
 export const KIND_LABEL: Record<Kind, string> = {
     combo: 'コンボ',
@@ -16,4 +16,14 @@ export const POSITION_LABEL: Record<Position, string> = {
     center: '中央',
     nearCorner: '端付近',
     corner: '画面端',
+}
+
+// 技の分類(この順番でタブを並べる)
+export const CATEGORY_LABEL: Record<MoveCategory, string> = {
+    normal: '通常技',
+    unique: '特殊技',
+    special: '必殺技',
+    super: 'SA',
+    throw: '投げ',
+    system: 'システム',
 }

@@ -201,14 +201,14 @@ export const LILY_CANCEL: Record<string, string> = {
   'MPMK': '※', 'PDR': '※', 'DRC': '※',
 }
 
-// 取り込み用: 公式ページの並び順。キャンセル欄(cancel)と公式の備考(officialNotes)を付ける
+// 取り込み用: 公式ページの並び順。分類(category)・キャンセル欄(cancel)・公式の備考(officialNotes)を付ける
 export const LILY_SEED: SeedMove[] = [
-  ...LILY_NORMALS,
-  ...LILY_UNIQUE,
-  ...LILY_SPECIALS,
-  ...LILY_SUPERS,
-  ...LILY_THROWS,
-  ...LILY_SYSTEM,
+  ...LILY_NORMALS.map(m => ({ ...m, category: 'normal' as const })),
+  ...LILY_UNIQUE.map(m => ({ ...m, category: 'unique' as const })),
+  ...LILY_SPECIALS.map(m => ({ ...m, category: 'special' as const })),
+  ...LILY_SUPERS.map(m => ({ ...m, category: 'super' as const })),
+  ...LILY_THROWS.map(m => ({ ...m, category: 'throw' as const })),
+  ...LILY_SYSTEM.map(m => ({ ...m, category: 'system' as const })),
 ].map(m => ({
   ...m,
   cancel: LILY_CANCEL[m.notation],

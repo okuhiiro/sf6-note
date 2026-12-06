@@ -5,6 +5,7 @@ import { linearToTree } from './stepTree'
 export type Kind = 'combo' | 'link' | 'setplay'
 export type HitState = 'normal' | 'counter' | 'punishCounter'
 export type Position = 'center' | 'nearCorner' | 'corner'
+export type MoveCategory = 'normal' | 'unique' | 'special' | 'super' | 'throw' | 'system'
 
 // ---- テーブルの型 ----
 export interface Recipe {
@@ -32,6 +33,7 @@ export interface Move {
     characterId: string
     name: string          // 技名(例: しゃがみ中P)
     notation: string      // 表記(例: 2MP)
+    category?: MoveCategory // 分類(通常技・必殺技など)。手順の技選びのタブに使う
     startup?: number      // 発生F
     active?: number       // 持続F
     recovery?: number     // 硬直F

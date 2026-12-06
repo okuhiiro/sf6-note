@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId, CHARACTER_ID, getMoves, type Move } from './db'
+import { db, newId, CHARACTER_ID, getMoves, type Move, type MoveCategory } from './db'
+import { CATEGORY_LABEL } from './labels'
 
 import { LILY_SEED } from './seed/lilyMoves'
 
@@ -8,6 +9,7 @@ import { LILY_SEED } from './seed/lilyMoves'
 const emptyForm = {
     notation: '', name: '', startup: '', active: '', recovery: '',
     onHit: '', onBlock: '', damage: '', cancel: '', notes: '',
+    category: '' as MoveCategory | '',
 }
 type Form = typeof emptyForm
 
@@ -29,6 +31,7 @@ const toForm = (m: Move): Form => ({
     onBlock: toStr(m.onBlock),
     damage: toStr(m.damage),
     cancel: m.cancel ?? '',
+    category: m.category ?? '',
     notes: m.notes ?? '',
 })
 
@@ -96,6 +99,7 @@ export default function MovesPage() {
             onBlock: toNum(form.onBlock),
             damage: toNum(form.damage),
             cancel: form.cancel.trim() || undefined,
+            category: form.category || undefined,
             notes: form.notes.trim() || undefined,
             updatedAt: now,
         }
@@ -122,9 +126,10 @@ export default function MovesPage() {
             for (const [i, m] of LILY_SEED.entries()) {
                 const found = byNotation.get(m.notation)
                 if (found) {
-                    // すでにある技は、表示順・キャンセル欄・公式の備考を最新にする(自分のメモはそのまま)
+                    // すでにある技は、表示順・分類・キャンセル欄・公式の備考を最新にする(自分のメモはそのまま)
                     await db.moves.update(found.id, {
                         sortOrder: i + 1,
+                        category: m.category,
                         cancel: m.cancel,
                         officialNotes: m.officialNotes,
                         // 前の版でメモ欄に入れていた公式の備考は、公式の欄に移したので消す
@@ -145,7 +150,7 @@ export default function MovesPage() {
             }
         })
 
-        alert(`${added}件追加し、並び順・キャンセル欄・公式の備考を最新にしました`)
+        alert(`${added}件追加し、並び順・分類・キャンセル欄・公式の備考を最新にしました`)
     }
 
     return (
@@ -161,6 +166,14 @@ export default function MovesPage() {
                 {field('ヒット時F', 'onHit', '', true)}
                 {field('ガード時F', 'onBlock', '', true)}
                 {field('キャンセル', 'cancel', '例: C / SA / SA3')}
+                <label style={{ display: 'grid', gap: 2, fontSize: 12, minWidth: 0 }}>
+                    <span style={{ opacity: 0.7 }}>分類</span>
+                    <select value={form.category} style={inputStyle}
+                        onChange={e => setForm({ ...form, category: e.target.value as Form['category'] })}>
+                        <option value="">その他</option>
+                        {Object.entries(CATEGORY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                </label>
             </div>
             {editing?.officialNotes && (
                 <div style={{ ...officialStyle, marginTop: 8 }}>
