@@ -6,6 +6,7 @@ import {
 } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
 import { buildTree, routeText, toSegments } from './stepTree'
+import MovePicker from './MovePicker'
 
 // 1列のグリッド。minmax(0, 1fr) で、中身(長い技名のプルダウンなど)より狭く縮めるようにする。
 // ただの display: grid だと、列が中身の幅より縮まず、スマホで横にはみ出す
@@ -21,6 +22,18 @@ type Props = {
 
 export default function RecipeForm({ editing, onDone }: Props) {
     const moves = useLiveQuery(getMoves)
+
+    // 技ごとに、登録済みの手順で使われた回数(「よく使う」タブ用)
+    const usage = useLiveQuery(async () => {
+        const counts = new Map<string, number>()
+        for (const s of await db.steps.toArray()) {
+            if (s.moveId) counts.set(s.moveId, (counts.get(s.moveId) ?? 0) + 1)
+        }
+        return counts
+    })
+
+    // 技選びのパネルを開いている手順の key(null なら閉じている)
+    const [pickingKey, setPickingKey] = useState<string | null>(null)
     const r = editing?.recipe
 
     // 編集モードなら、既存の値を初期値にする
@@ -51,8 +64,22 @@ export default function RecipeForm({ editing, onDone }: Props) {
     const childrenOf = (parentKey: string) => steps.filter(s => s.parentKey === parentKey)
 
     // parentKey の手順の次に、手順を1つ足す(すでに続きがあれば分岐になる)
-    const addNext = (parentKey: string) =>
-        setSteps([...steps, { key: newId(), parentKey, moveId: moves?.[0]?.id ?? '', inputNote: '' }])
+    // 足した手順は技が未選択のまま、すぐに技選びのパネルを開く
+    const addNext = (parentKey: string) => {
+        const key = newId()
+        setSteps([...steps, { key, parentKey, moveId: '', inputNote: '' }])
+        setPickingKey(key)
+    }
+
+    // よく使う技: 使った回数の多い順に12個
+    const frequent = (moves ?? [])
+        .filter(m => usage?.has(m.id))
+        .sort((a, b) => (usage?.get(b.id) ?? 0) - (usage?.get(a.id) ?? 0))
+        .slice(0, 12)
+    const moveById = new Map(moves?.map(m => [m.id, m]))
+
+    // 技が未選択の手順があるか(あれば保存できない)
+    const missingMove = steps.some(s => !s.moveId)
 
     // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す
     const addToEnd = () => {
@@ -80,10 +107,11 @@ export default function RecipeForm({ editing, onDone }: Props) {
             }
         }
         setSteps(steps.filter(s => !removed.has(s.key)))
+        if (pickingKey && removed.has(pickingKey)) setPickingKey(null)
     }
 
     const save = async () => {
-        if (steps.length === 0) return
+        if (steps.length === 0 || missingMove) return
         const moveMap = new Map(moves?.map(m => [m.id, m]))
         const now = Date.now()
         const recipeId = r?.id ?? newId()
@@ -157,11 +185,27 @@ export default function RecipeForm({ editing, onDone }: Props) {
             <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                 {/* 分岐の印。枝の続きの行は、印と同じ幅を空けて枝の技とそろえる */}
                 {depth > 0 && <span style={{ opacity: 0.6, visibility: mark ? 'visible' : 'hidden' }}>{mark || '└'}</span>}
-                <select value={s.moveId} onChange={e => updateStep(s.key, { moveId: e.target.value })}
-                    style={{ flex: 1, minWidth: 0 }}>
-                    {moves?.map(m => <option key={m.id} value={m.id}>{m.notation} {m.name}</option>)}
-                </select>
+                {/* 押すと技選びのパネルを開く */}
+                <button onClick={() => setPickingKey(pickingKey === s.key ? null : s.key)}
+                    aria-expanded={pickingKey === s.key}
+                    style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {moveById.get(s.moveId)
+                        ? <><strong>{moveById.get(s.moveId)?.notation}</strong> {moveById.get(s.moveId)?.name}</>
+                        : <span style={{ opacity: 0.6 }}>技を選ぶ ▼</span>}
+                </button>
             </div>
+            {pickingKey === s.key && moves && (
+                <MovePicker
+                    moves={moves}
+                    frequent={frequent}
+                    value={s.moveId}
+                    onSelect={id => {
+                        updateStep(s.key, { moveId: id })
+                        setPickingKey(null)
+                    }}
+                    onClose={() => setPickingKey(null)}
+                />
+            )}
             <div style={{ display: 'flex', gap: 4, paddingLeft: depth > 0 ? 16 : 0 }}>
                 <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
                     placeholder="メモ(目押し等)" style={{ flex: 1, minWidth: 0 }} />
@@ -218,9 +262,10 @@ export default function RecipeForm({ editing, onDone }: Props) {
 
             <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={addToEnd}>手順を追加</button>
-                <button onClick={save} disabled={steps.length === 0}>{r ? '更新' : '保存'}</button>
+                <button onClick={save} disabled={steps.length === 0 || missingMove}>{r ? '更新' : '保存'}</button>
                 {r && <button onClick={onDone}>キャンセル</button>}
             </div>
+            {missingMove && <span style={{ fontSize: 12, opacity: 0.7 }}>技が未選択の手順があります。選ぶと保存できます</span>}
         </div>
     )
 }
