@@ -20,7 +20,8 @@ export default function RecipeFilter({ filter, onChange, starters }: Props) {
                 {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
 
-            <select value={filter.starterMoveId} onChange={e => set('starterMoveId', e.target.value)}>
+            <select value={filter.starterMoveId} onChange={e => set('starterMoveId', e.target.value)}
+                style={{ maxWidth: '100%' }}>
                 <option value="">始動技: すべて</option>
                 {starters.map(m => <option key={m.id} value={m.id}>{m.notation} {m.name}</option>)}
             </select>

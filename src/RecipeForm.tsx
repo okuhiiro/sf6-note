@@ -7,6 +7,10 @@ import {
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
 import { buildTree, routeText, toSegments } from './stepTree'
 
+// 1列のグリッド。minmax(0, 1fr) で、中身(長い技名のプルダウンなど)より狭く縮めるようにする。
+// ただの display: grid だと、列が中身の幅より縮まず、スマホで横にはみ出す
+const oneColumn = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }
+
 // 保存前の手順(画面の中だけで使う)。parentKey は直前の手順の key('' なら先頭)
 type DraftStep = { key: string; parentKey: string; moveId: string; inputNote: string }
 
@@ -149,15 +153,16 @@ export default function RecipeForm({ editing, onDone }: Props) {
 
     // 手順1行分: 1行目に技、2行目にメモと操作ボタン
     const row = (s: DraftStep, depth: number, mark: string) => (
-        <div key={s.key} style={{ paddingLeft: depth * 16, display: 'grid', gap: 4, marginBottom: 8 }}>
+        <div key={s.key} style={{ ...oneColumn, paddingLeft: depth * 16, gap: 4, marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                {mark && <span style={{ opacity: 0.6 }}>{mark}</span>}
+                {/* 分岐の印。枝の続きの行は、印と同じ幅を空けて枝の技とそろえる */}
+                {depth > 0 && <span style={{ opacity: 0.6, visibility: mark ? 'visible' : 'hidden' }}>{mark || '└'}</span>}
                 <select value={s.moveId} onChange={e => updateStep(s.key, { moveId: e.target.value })}
                     style={{ flex: 1, minWidth: 0 }}>
                     {moves?.map(m => <option key={m.id} value={m.id}>{m.notation} {m.name}</option>)}
                 </select>
             </div>
-            <div style={{ display: 'flex', gap: 4, paddingLeft: mark ? 16 : 0 }}>
+            <div style={{ display: 'flex', gap: 4, paddingLeft: depth > 0 ? 16 : 0 }}>
                 <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
                     placeholder="メモ(目押し等)" style={{ flex: 1, minWidth: 0 }} />
                 <button onClick={() => addNext(s.key)} title="この手順の次に足す">＋続き</button>
@@ -179,7 +184,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
     }
 
     return (
-        <div style={{ display: 'grid', gap: 8, padding: 12, border: '1px solid #8884', borderRadius: 8 }}>
+        <div style={{ ...oneColumn, gap: 8, padding: 12, border: '1px solid #8884', borderRadius: 8 }}>
             {r && <strong>編集中: {r.title}</strong>}
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
