@@ -62,6 +62,14 @@ export default function RecipeForm({ editing, onDone }: Props) {
     const allTags = useLiveQuery(() => db.tags.orderBy('name').toArray())
     const [tagIds, setTagIds] = useState<string[]>(editing?.tagIds ?? [])
     const [newTag, setNewTag] = useState('')
+    const [manageTags, setManageTags] = useState(false) // タグの整理(削除)モード
+
+    // タグごとに、付いているレシピの数(整理モードで表示)
+    const tagUsage = useLiveQuery(async () => {
+        const counts = new Map<string, number>()
+        for (const rt of await db.recipeTags.toArray()) counts.set(rt.tagId, (counts.get(rt.tagId) ?? 0) + 1)
+        return counts
+    })
     const [steps, setSteps] = useState<DraftStep[]>(() => {
         if (!editing) return []
         const ids = new Set(editing.steps.map(s => s.id))
@@ -110,6 +118,32 @@ export default function RecipeForm({ editing, onDone }: Props) {
         if (!existing) await db.tags.add({ id, name })
         if (!tagIds.includes(id)) setTagIds([...tagIds, id])
         setNewTag('')
+    }
+
+    // タグそのものを削除する(付いているレシピからも外れる。レシピ自体は消えない)
+    const deleteTags = async (ids: string[]) => {
+        await db.transaction('rw', db.tags, db.recipeTags, async () => {
+            await db.recipeTags.where('tagId').anyOf(ids).delete()
+            await db.tags.bulkDelete(ids)
+        })
+        setTagIds(tagIds.filter(id => !ids.includes(id)))
+    }
+
+    const deleteTag = async (id: string, name: string) => {
+        const count = tagUsage?.get(id) ?? 0
+        const ok = window.confirm(
+            count > 0
+                ? `タグ「${name}」を削除します。付いている${count}件のレシピからも外れます(レシピは消えません)。よろしいですか?`
+                : `タグ「${name}」を削除します。よろしいですか?`,
+        )
+        if (ok) await deleteTags([id])
+    }
+
+    // どのレシピにも付いていないタグ
+    const unusedTagIds = (allTags ?? []).filter(t => !tagUsage?.get(t.id)).map(t => t.id)
+    const deleteUnusedTags = async () => {
+        if (!window.confirm(`どのレシピにも付いていないタグ${unusedTagIds.length}件を削除します。よろしいですか?`)) return
+        await deleteTags(unusedTagIds)
     }
 
     // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す
@@ -294,15 +328,33 @@ export default function RecipeForm({ editing, onDone }: Props) {
             <textarea value={notes} onChange={e => setNotes(e.target.value)}
                 placeholder="説明(使いどころ、注意点など)" rows={3} />
 
-            {/* タグ: 押して付け外し。ないタグは下の欄から作る */}
+            {/* タグ: 押して付け外し。ないタグは下の欄から作る。「タグを整理」で削除モード */}
             {allTags && allTags.length > 0 && (
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {allTags.map(t => (
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {allTags.map(t => manageTags ? (
+                        <button key={t.id} onClick={() => deleteTag(t.id, t.name)} title="このタグを削除"
+                            style={{ ...chipStyle(false), opacity: 1, borderStyle: 'dashed' }}>
+                            #{t.name}({tagUsage?.get(t.id) ?? 0}) ×
+                        </button>
+                    ) : (
                         <button key={t.id} onClick={() => toggleTag(t.id)} aria-pressed={tagIds.includes(t.id)}
                             style={chipStyle(tagIds.includes(t.id))}>
                             #{t.name}
                         </button>
                     ))}
+                    <button onClick={() => setManageTags(!manageTags)} style={{ fontSize: 12 }}>
+                        {manageTags ? '整理を終わる' : 'タグを整理'}
+                    </button>
+                </div>
+            )}
+            {manageTags && (
+                <div style={{ fontSize: 12, opacity: 0.8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span>× で削除。( ) は付いているレシピの数です</span>
+                    {unusedTagIds.length > 0 && (
+                        <button onClick={deleteUnusedTags} style={{ fontSize: 12 }}>
+                            使われていないタグをまとめて削除({unusedTagIds.length}件)
+                        </button>
+                    )}
                 </div>
             )}
             <div style={{ display: 'flex', gap: 4 }}>
