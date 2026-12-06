@@ -13,7 +13,6 @@ type Props = {
     editing: boolean
     onEdit: () => void
     onRemove: () => void
-    onToggleFavorite: () => void
     onChangeMastery: (m: Mastery) => void
 }
 
@@ -32,7 +31,7 @@ const MASTERY_COLOR: Record<Mastery, string> = {
 }
 
 export default function RecipeRow({
-    recipe: r, tree, tagNames, label, notation, editing, onEdit, onRemove, onToggleFavorite, onChangeMastery,
+    recipe: r, tree, tagNames, label, notation, editing, onEdit, onRemove, onChangeMastery,
 }: Props) {
     const mastery = r.mastery ?? 0
     const [open, setOpen] = useState(false)
@@ -54,13 +53,8 @@ export default function RecipeRow({
 
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
-            {/* 1行目: お気に入り・タイトル・習得度 */}
+            {/* 1行目: タイトル・習得度 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button onClick={onToggleFavorite} aria-pressed={r.isFavorite}
-                    title={r.isFavorite ? 'お気に入りから外す' : 'お気に入りにする'}
-                    style={{ background: 'none', border: 'none', padding: '0 2px', fontSize: 20, lineHeight: 1, cursor: 'pointer', color: r.isFavorite ? '#e0a800' : 'inherit', opacity: r.isFavorite ? 1 : 0.5 }}>
-                    {r.isFavorite ? '★' : '☆'}
-                </button>
                 <strong style={{ flex: 1, minWidth: 0 }}>{r.title}</strong>
                 <select value={mastery} onChange={e => onChangeMastery(Number(e.target.value) as Mastery)}
                     aria-label="習得度"

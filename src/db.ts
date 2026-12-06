@@ -24,7 +24,7 @@ export interface Recipe {
     advantageAfter?: number // 締め後の有利F
     meaty?: number          // 重なりF(セットプレイ用)
     notes: string
-    isFavorite: boolean     // お気に入り(一覧の上に表示)
+    isFavorite: boolean     // 未使用(お気に入り機能は削除した。古いデータとの互換のため項目は残す)
     inUse: boolean          // 未使用(実戦採用中は習得度の「実戦投入」で表す)
     mastery?: Mastery       // 習得度(未設定は 0: 未着手)
     createdAt: number

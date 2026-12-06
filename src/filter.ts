@@ -9,7 +9,6 @@ export type Filter = {
     maxDrive: string // 'D○本以下' の ○。'' なら指定なし
     maxSa: string
     mastery: string  // '0'〜'3'。'' なら指定なし
-    favorite: string // '1' ならお気に入りだけ
     tag: string      // タグの id。'' なら指定なし
 }
 
@@ -21,7 +20,6 @@ export const emptyFilter: Filter = {
     maxDrive: '',
     maxSa: '',
     mastery: '',
-    favorite: '',
     tag: '',
 }
 
@@ -34,7 +32,6 @@ export const matchesFilter = (r: Recipe, f: Filter, tagIds: string[] = []) =>
     (f.maxDrive === '' || r.driveCost <= Number(f.maxDrive)) &&
     (f.maxSa === '' || r.saCost <= Number(f.maxSa)) &&
     (f.mastery === '' || (r.mastery ?? 0) === Number(f.mastery)) &&
-    (f.favorite === '' || r.isFavorite) &&
     (f.tag === '' || tagIds.includes(f.tag))
 
 // 指定されている条件の数

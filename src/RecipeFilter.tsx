@@ -59,11 +59,6 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
                 </select>
             )}
 
-            <button onClick={() => set('favorite', filter.favorite ? '' : '1')} aria-pressed={filter.favorite === '1'}
-                style={{ fontWeight: filter.favorite ? 700 : 400 }}>
-                {filter.favorite ? '★ お気に入りのみ' : '☆ お気に入りのみ'}
-            </button>
-
         </div>
     )
 }
