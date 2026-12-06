@@ -10,6 +10,7 @@ export type Filter = {
     maxSa: string
     mastery: string  // '0'〜'3'。'' なら指定なし
     favorite: string // '1' ならお気に入りだけ
+    tag: string      // タグの id。'' なら指定なし
 }
 
 export const emptyFilter: Filter = {
@@ -21,10 +22,11 @@ export const emptyFilter: Filter = {
     maxSa: '',
     mastery: '',
     favorite: '',
+    tag: '',
 }
 
-// レシピが条件に合うか
-export const matchesFilter = (r: Recipe, f: Filter) =>
+// レシピが条件に合うか(tagIds はそのレシピに付いているタグ)
+export const matchesFilter = (r: Recipe, f: Filter, tagIds: string[] = []) =>
     (!f.kind || r.kind === f.kind) &&
     (!f.starterMoveId || r.starterMoveId === f.starterMoveId) &&
     (!f.hitState || r.hitState === f.hitState) &&
@@ -32,7 +34,8 @@ export const matchesFilter = (r: Recipe, f: Filter) =>
     (f.maxDrive === '' || r.driveCost <= Number(f.maxDrive)) &&
     (f.maxSa === '' || r.saCost <= Number(f.maxSa)) &&
     (f.mastery === '' || (r.mastery ?? 0) === Number(f.mastery)) &&
-    (f.favorite === '' || r.isFavorite)
+    (f.favorite === '' || r.isFavorite) &&
+    (f.tag === '' || tagIds.includes(f.tag))
 
 // 何か条件が指定されているか
 export const isFiltering = (f: Filter) => Object.values(f).some(v => v !== '')

@@ -1,4 +1,4 @@
-import type { Move } from './db'
+import type { Move, Tag } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import { emptyFilter, isFiltering, type Filter } from './filter'
 
@@ -6,9 +6,10 @@ type Props = {
     filter: Filter
     onChange: (f: Filter) => void
     starters: Move[] // 始動技の候補
+    tags: Tag[]      // タグの候補(どこかのレシピに付いているもの)
 }
 
-export default function RecipeFilter({ filter, onChange, starters }: Props) {
+export default function RecipeFilter({ filter, onChange, starters, tags }: Props) {
     // 1つの条件だけを書き換える
     const set = <K extends keyof Filter>(key: K, value: Filter[K]) =>
         onChange({ ...filter, [key]: value })
@@ -50,6 +51,13 @@ export default function RecipeFilter({ filter, onChange, starters }: Props) {
                 <option value="">習得度: すべて</option>
                 {Object.entries(MASTERY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
+
+            {tags.length > 0 && (
+                <select value={filter.tag} onChange={e => set('tag', e.target.value)} style={{ maxWidth: '100%' }}>
+                    <option value="">タグ: すべて</option>
+                    {tags.map(t => <option key={t.id} value={t.id}>#{t.name}</option>)}
+                </select>
+            )}
 
             <button onClick={() => set('favorite', filter.favorite ? '' : '1')} aria-pressed={filter.favorite === '1'}
                 style={{ fontWeight: filter.favorite ? 700 : 400 }}>

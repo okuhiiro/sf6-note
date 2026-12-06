@@ -7,6 +7,7 @@ import RouteView from './RouteView'
 type Props = {
     recipe: Recipe
     tree: Segment[]
+    tagNames: string[]                 // 付いているタグの名前
     label: (s: Step) => string         // 手順の表示名(メモ付き)
     notation: (s: Step) => string      // 手順の表記だけ(要約用)
     editing: boolean
@@ -31,7 +32,7 @@ const MASTERY_COLOR: Record<Mastery, string> = {
 }
 
 export default function RecipeRow({
-    recipe: r, tree, label, notation, editing, onEdit, onRemove, onToggleFavorite, onChangeMastery,
+    recipe: r, tree, tagNames, label, notation, editing, onEdit, onRemove, onToggleFavorite, onChangeMastery,
 }: Props) {
     const mastery = r.mastery ?? 0
     const [open, setOpen] = useState(false)
@@ -77,6 +78,13 @@ export default function RecipeRow({
                 <button onClick={onEdit}>編集</button>
                 <button onClick={onRemove}>削除</button>
             </div>
+
+            {/* タグ */}
+            {tagNames.length > 0 && (
+                <div style={{ fontSize: 12, opacity: 0.8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {tagNames.map(n => <span key={n}>#{n}</span>)}
+                </div>
+            )}
 
             {/* 3行目以降: 手順(短ければそのまま、長ければ要約 ⇔ 全体) */}
             {tree.length > 0 && !foldable && (

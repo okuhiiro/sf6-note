@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, getMoves, type Mastery, type Recipe, type Step } from './db'
+import { db, getMoves, type Mastery, type Recipe, type Step, type Tag } from './db'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
@@ -22,19 +22,27 @@ export default function RecipesPage() {
     const moves = useLiveQuery(getMoves)
 
     const rows = useLiveQuery(async () => {
-        const [recipes, steps] = await Promise.all([
+        const [recipes, steps, recipeTags, tags] = await Promise.all([
             db.recipes.orderBy('createdAt').reverse().toArray(),
             db.steps.toArray(),
+            db.recipeTags.toArray(),
+            db.tags.toArray(),
         ])
+        const tagById = new Map(tags.map(t => [t.id, t]))
 
         return recipes.map(r => {
             const mySteps = steps
                 .filter(s => s.recipeId === r.id)
                 .sort((a, b) => a.order - b.order)
+            const myTags = recipeTags
+                .filter(rt => rt.recipeId === r.id)
+                .map(rt => tagById.get(rt.tagId))
+                .filter((t): t is Tag => t !== undefined)
             return {
                 recipe: r,
                 steps: mySteps,
                 tree: toSegments(buildTree(mySteps)),
+                tags: myTags,
             }
         })
     })
@@ -50,8 +58,12 @@ export default function RecipesPage() {
     const starterIds = new Set(rows?.map(x => x.recipe.starterMoveId))
     const starters = moves?.filter(m => starterIds.has(m.id)) ?? []
 
+    // どこかのレシピに付いているタグだけを、名前順で(絞り込みの候補)
+    const usedTags = [...new Map(rows?.flatMap(x => x.tags).map(t => [t.id, t])).values()]
+        .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+
     // 条件に合うレシピだけ。お気に入りを上に(それ以外の並びは変えない)
-    const visible = (rows?.filter(x => matchesFilter(x.recipe, filter)) ?? [])
+    const visible = (rows?.filter(x => matchesFilter(x.recipe, filter, x.tags.map(t => t.id))) ?? [])
         .sort((a, b) => Number(b.recipe.isFavorite) - Number(a.recipe.isFavorite))
 
     const startEdit = (id: string) => {
@@ -61,8 +73,9 @@ export default function RecipesPage() {
 
     const remove = async (id: string) => {
         if (id === editingId) setEditingId(null)
-        await db.transaction('rw', db.recipes, db.steps, async () => {
+        await db.transaction('rw', db.recipes, db.steps, db.recipeTags, async () => {
             await db.steps.where('recipeId').equals(id).delete()
+            await db.recipeTags.where('recipeId').equals(id).delete()
             await db.recipes.delete(id)
         })
     }
@@ -72,24 +85,25 @@ export default function RecipesPage() {
             {editing ? (
                 <RecipeForm
                     key={editing.recipe.id}
-                    editing={{ recipe: editing.recipe, steps: editing.steps }}
+                    editing={{ recipe: editing.recipe, steps: editing.steps, tagIds: editing.tags.map(t => t.id) }}
                     onDone={() => setEditingId(null)}
                 />
             ) : (
                 <RecipeForm key="new" />
             )}
 
-            <RecipeFilter filter={filter} onChange={setFilter} starters={starters} />
+            <RecipeFilter filter={filter} onChange={setFilter} starters={starters} tags={usedTags} />
             <div style={{ fontSize: 13, opacity: 0.8 }}>
                 {isFiltering(filter) ? `${visible.length}件 / 全${rows?.length ?? 0}件` : `全${rows?.length ?? 0}件`}
             </div>
 
             <ul style={{ paddingLeft: 0, listStyle: 'none' }}>
-                {visible.map(({ recipe: r, tree }) => (
+                {visible.map(({ recipe: r, tree, tags }) => (
                     <RecipeRow
                         key={r.id}
                         recipe={r}
                         tree={tree}
+                        tagNames={tags.map(t => t.name)}
                         label={labelOf}
                         notation={notationOf}
                         editing={r.id === editingId}

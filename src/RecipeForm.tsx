@@ -12,11 +12,23 @@ import MovePicker from './MovePicker'
 // ただの display: grid だと、列が中身の幅より縮まず、スマホで横にはみ出す
 const oneColumn = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }
 
+// タグのボタン。付いているタグは色付き・太字
+const chipStyle = (selected: boolean) => ({
+    fontSize: 12,
+    padding: '2px 8px',
+    borderRadius: 12,
+    border: '1px solid #8886',
+    background: selected ? '#3a8ef055' : 'transparent',
+    fontWeight: selected ? 700 : 400,
+    color: 'inherit',
+    opacity: selected ? 1 : 0.7,
+})
+
 // 保存前の手順(画面の中だけで使う)。parentKey は直前の手順の key('' なら先頭)
 type DraftStep = { key: string; parentKey: string; moveId: string; inputNote: string }
 
 type Props = {
-    editing?: { recipe: Recipe; steps: Step[] } // 渡されたら編集モード
+    editing?: { recipe: Recipe; steps: Step[]; tagIds: string[] } // 渡されたら編集モード
     onDone?: () => void                          // 更新・キャンセル後に呼ぶ
 }
 
@@ -45,6 +57,11 @@ export default function RecipeForm({ editing, onDone }: Props) {
     const [saCost, setSaCost] = useState(r?.saCost ?? 0)
     const [damage, setDamage] = useState(r?.damage?.toString() ?? '')
     const [notes, setNotes] = useState(r?.notes ?? '')
+
+    // タグ: 登録済みのタグ全部と、このレシピに付けるタグ
+    const allTags = useLiveQuery(() => db.tags.orderBy('name').toArray())
+    const [tagIds, setTagIds] = useState<string[]>(editing?.tagIds ?? [])
+    const [newTag, setNewTag] = useState('')
     const [steps, setSteps] = useState<DraftStep[]>(() => {
         if (!editing) return []
         const ids = new Set(editing.steps.map(s => s.id))
@@ -80,6 +97,20 @@ export default function RecipeForm({ editing, onDone }: Props) {
 
     // 技が未選択の手順があるか(あれば保存できない)
     const missingMove = steps.some(s => !s.moveId)
+
+    const toggleTag = (id: string) =>
+        setTagIds(tagIds.includes(id) ? tagIds.filter(x => x !== id) : [...tagIds, id])
+
+    // 入力したタグを付ける。同じ名前のタグがなければ作る
+    const addTag = async () => {
+        const name = newTag.trim()
+        if (!name) return
+        const existing = await db.tags.where('name').equals(name).first()
+        const id = existing?.id ?? newId()
+        if (!existing) await db.tags.add({ id, name })
+        if (!tagIds.includes(id)) setTagIds([...tagIds, id])
+        setNewTag('')
+    }
 
     // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す
     const addToEnd = () => {
@@ -149,7 +180,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
             updatedAt: now,
         }
 
-        await db.transaction('rw', db.recipes, db.steps, async () => {
+        await db.transaction('rw', db.recipes, db.steps, db.recipeTags, async () => {
             if (r) {
                 // 編集: レシピを上書きし、古い手順を消す
                 await db.recipes.update(recipeId, fields)
@@ -168,6 +199,9 @@ export default function RecipeForm({ editing, onDone }: Props) {
             }
             // どちらも、今の手順を入れる
             await db.steps.bulkAdd(newSteps)
+            // タグも入れ直す
+            await db.recipeTags.where('recipeId').equals(recipeId).delete()
+            await db.recipeTags.bulkAdd(tagIds.map(tagId => ({ id: newId(), recipeId, tagId })))
         })
 
         if (r) {
@@ -177,6 +211,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
         setTitle('')
         setDamage('')
         setNotes('')
+        setTagIds([])
         setSteps([])
     }
 
@@ -258,6 +293,24 @@ export default function RecipeForm({ editing, onDone }: Props) {
 
             <textarea value={notes} onChange={e => setNotes(e.target.value)}
                 placeholder="説明(使いどころ、注意点など)" rows={3} />
+
+            {/* タグ: 押して付け外し。ないタグは下の欄から作る */}
+            {allTags && allTags.length > 0 && (
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {allTags.map(t => (
+                        <button key={t.id} onClick={() => toggleTag(t.id)} aria-pressed={tagIds.includes(t.id)}
+                            style={chipStyle(tagIds.includes(t.id))}>
+                            #{t.name}
+                        </button>
+                    ))}
+                </div>
+            )}
+            <div style={{ display: 'flex', gap: 4 }}>
+                <input value={newTag} onChange={e => setNewTag(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') addTag() }}
+                    placeholder="新しいタグ(例: 対空後、確反)" style={{ flex: 1, minWidth: 0 }} />
+                <button onClick={addTag} disabled={!newTag.trim()}>タグを追加</button>
+            </div>
 
             <div>{renderLevel('', 0)}</div>
 
