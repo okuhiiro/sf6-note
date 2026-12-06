@@ -162,6 +162,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
                     characterId: CHARACTER_ID,
                     isFavorite: false,
                     inUse: false,
+                    mastery: 0,
                     createdAt: now,
                 })
             }

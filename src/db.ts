@@ -5,6 +5,8 @@ import { linearToTree } from './stepTree'
 export type Kind = 'combo' | 'link' | 'setplay'
 export type HitState = 'normal' | 'counter' | 'punishCounter'
 export type Position = 'center' | 'nearCorner' | 'corner'
+// 習得度 0: 未着手 / 1: 練習中 / 2: トレモ安定 / 3: 実戦投入
+export type Mastery = 0 | 1 | 2 | 3
 export type MoveCategory = 'normal' | 'unique' | 'special' | 'super' | 'throw' | 'system'
 
 // ---- テーブルの型 ----
@@ -22,8 +24,9 @@ export interface Recipe {
     advantageAfter?: number // 締め後の有利F
     meaty?: number          // 重なりF(セットプレイ用)
     notes: string
-    isFavorite: boolean
-    inUse: boolean          // 実戦採用中
+    isFavorite: boolean     // お気に入り(一覧の上に表示)
+    inUse: boolean          // 未使用(実戦採用中は習得度の「実戦投入」で表す)
+    mastery?: Mastery       // 習得度(未設定は 0: 未着手)
     createdAt: number
     updatedAt: number
 }

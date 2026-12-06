@@ -1,4 +1,4 @@
-import type { Kind, HitState, Position, MoveCategory } from './db'
+import type { Kind, HitState, Position, MoveCategory, Mastery } from './db'
 
 export const KIND_LABEL: Record<Kind, string> = {
     combo: 'コンボ',
@@ -26,4 +26,12 @@ export const CATEGORY_LABEL: Record<MoveCategory, string> = {
     super: 'SA',
     throw: '投げ',
     system: 'システム',
+}
+
+// 習得度
+export const MASTERY_LABEL: Record<Mastery, string> = {
+    0: '未着手',
+    1: '練習中',
+    2: 'トレモ安定',
+    3: '実戦投入',
 }

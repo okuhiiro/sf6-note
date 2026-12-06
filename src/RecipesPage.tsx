@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, getMoves, type Step } from './db'
+import { db, getMoves, type Mastery, type Recipe, type Step } from './db'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
 import { buildTree, toSegments } from './stepTree'
 import RecipeRow from './RecipeRow'
+
+// お気に入りと習得度の切り替え。端末間のマージで新しいほうが残るように更新日時も変える
+const toggleFavorite = async (r: Recipe) => {
+    await db.recipes.update(r.id, { isFavorite: !r.isFavorite, updatedAt: Date.now() })
+}
+const changeMastery = async (r: Recipe, mastery: Mastery) => {
+    await db.recipes.update(r.id, { mastery, updatedAt: Date.now() })
+}
 
 export default function RecipesPage() {
     // 編集中のレシピの id(null なら新規登録モード)
@@ -42,8 +50,9 @@ export default function RecipesPage() {
     const starterIds = new Set(rows?.map(x => x.recipe.starterMoveId))
     const starters = moves?.filter(m => starterIds.has(m.id)) ?? []
 
-    // 条件に合うレシピだけ
-    const visible = rows?.filter(x => matchesFilter(x.recipe, filter)) ?? []
+    // 条件に合うレシピだけ。お気に入りを上に(それ以外の並びは変えない)
+    const visible = (rows?.filter(x => matchesFilter(x.recipe, filter)) ?? [])
+        .sort((a, b) => Number(b.recipe.isFavorite) - Number(a.recipe.isFavorite))
 
     const startEdit = (id: string) => {
         setEditingId(id)
@@ -86,6 +95,8 @@ export default function RecipesPage() {
                         editing={r.id === editingId}
                         onEdit={() => startEdit(r.id)}
                         onRemove={() => remove(r.id)}
+                        onToggleFavorite={() => toggleFavorite(r)}
+                        onChangeMastery={m => changeMastery(r, m)}
                     />
                 ))}
             </ul>

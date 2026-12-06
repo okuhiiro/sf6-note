@@ -1,5 +1,5 @@
 import type { Move } from './db'
-import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
+import { KIND_LABEL, HIT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import { emptyFilter, isFiltering, type Filter } from './filter'
 
 type Props = {
@@ -45,6 +45,16 @@ export default function RecipeFilter({ filter, onChange, starters }: Props) {
                 <option value="">SA: 指定なし</option>
                 {[0, 1, 2, 3].map(n => <option key={n} value={n}>SA{n}本以下</option>)}
             </select>
+
+            <select value={filter.mastery} onChange={e => set('mastery', e.target.value)}>
+                <option value="">習得度: すべて</option>
+                {Object.entries(MASTERY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+
+            <button onClick={() => set('favorite', filter.favorite ? '' : '1')} aria-pressed={filter.favorite === '1'}
+                style={{ fontWeight: filter.favorite ? 700 : 400 }}>
+                {filter.favorite ? '★ お気に入りのみ' : '☆ お気に入りのみ'}
+            </button>
 
             <button onClick={() => onChange(emptyFilter)} disabled={!isFiltering(filter)}>クリア</button>
         </div>

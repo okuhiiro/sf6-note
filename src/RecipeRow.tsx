@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react'
-import type { Recipe, Step } from './db'
-import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
+import type { Mastery, Recipe, Step } from './db'
+import { KIND_LABEL, HIT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import { countSteps, hasBranch, mainPath, type Segment } from './stepTree'
 import RouteView from './RouteView'
 
@@ -12,6 +12,8 @@ type Props = {
     editing: boolean
     onEdit: () => void
     onRemove: () => void
+    onToggleFavorite: () => void
+    onChangeMastery: (m: Mastery) => void
 }
 
 // この手数以上なら折りたたむ(分岐した枝の手順も数える)
@@ -20,7 +22,18 @@ const FOLD_STEPS = 8
 const small = { fontSize: 13 }
 const quiet = { opacity: 0.6 }
 
-export default function RecipeRow({ recipe: r, tree, label, notation, editing, onEdit, onRemove }: Props) {
+// 習得度ごとの色(半透明なのでダークモードでも見える)
+const MASTERY_COLOR: Record<Mastery, string> = {
+    0: '#8883',
+    1: '#f0a03a55',
+    2: '#3a8ef055',
+    3: '#3ab06a66',
+}
+
+export default function RecipeRow({
+    recipe: r, tree, label, notation, editing, onEdit, onRemove, onToggleFavorite, onChangeMastery,
+}: Props) {
+    const mastery = r.mastery ?? 0
     const [open, setOpen] = useState(false)
 
     // 手順の部分のどこを押しても開閉する(ボタンは二重に反応しないように止める)
@@ -40,16 +53,26 @@ export default function RecipeRow({ recipe: r, tree, label, notation, editing, o
 
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
-            {/* 1行目: タイトルとダメージ */}
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            {/* 1行目: お気に入り・タイトル・習得度 */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button onClick={onToggleFavorite} aria-pressed={r.isFavorite}
+                    title={r.isFavorite ? 'お気に入りから外す' : 'お気に入りにする'}
+                    style={{ background: 'none', border: 'none', padding: '0 2px', fontSize: 20, lineHeight: 1, cursor: 'pointer', color: r.isFavorite ? '#e0a800' : 'inherit', opacity: r.isFavorite ? 1 : 0.5 }}>
+                    {r.isFavorite ? '★' : '☆'}
+                </button>
                 <strong style={{ flex: 1, minWidth: 0 }}>{r.title}</strong>
-                {r.damage !== undefined && <span style={{ ...small, whiteSpace: 'nowrap' }}>{r.damage}ダメ</span>}
+                <select value={mastery} onChange={e => onChangeMastery(Number(e.target.value) as Mastery)}
+                    aria-label="習得度"
+                    style={{ fontSize: 12, borderRadius: 12, padding: '2px 4px', border: '1px solid #8886', background: MASTERY_COLOR[mastery], color: 'inherit' }}>
+                    {Object.entries(MASTERY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
             </div>
 
-            {/* 2行目: 状況と操作ボタン */}
+            {/* 2行目: 状況・ダメージと操作ボタン */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, ...small }}>
                 <span style={{ flex: 1, minWidth: 0, opacity: 0.8 }}>
                     {KIND_LABEL[r.kind]} / {HIT_LABEL[r.hitState]} / {POSITION_LABEL[r.position]} / D{r.driveCost} SA{r.saCost}
+                    {r.damage !== undefined && ` / ${r.damage}ダメ`}
                 </span>
                 <button onClick={onEdit}>編集</button>
                 <button onClick={onRemove}>削除</button>
