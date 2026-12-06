@@ -1,6 +1,6 @@
 import type { Move, Tag } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
-import { emptyFilter, isFiltering, type Filter } from './filter'
+import type { Filter } from './filter'
 
 type Props = {
     filter: Filter
@@ -15,7 +15,7 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
         onChange({ ...filter, [key]: value })
 
     return (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '16px 0 8px' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 12px' }}>
             <select value={filter.kind} onChange={e => set('kind', e.target.value as Filter['kind'])}>
                 <option value="">種別: すべて</option>
                 {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -64,7 +64,6 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
                 {filter.favorite ? '★ お気に入りのみ' : '☆ お気に入りのみ'}
             </button>
 
-            <button onClick={() => onChange(emptyFilter)} disabled={!isFiltering(filter)}>クリア</button>
         </div>
     )
 }

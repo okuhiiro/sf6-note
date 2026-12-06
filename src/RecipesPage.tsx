@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMoves, type Mastery, type Recipe, type Step, type Tag } from './db'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
-import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
+import { countFilters, emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
 import { buildTree, toSegments } from './stepTree'
 import RecipeRow from './RecipeRow'
 
@@ -19,6 +19,8 @@ export default function RecipesPage() {
     // 編集中のレシピの id(null なら新規登録モード)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [filter, setFilter] = useState<Filter>(emptyFilter)
+    const [formOpen, setFormOpen] = useState(false)     // 新規登録のフォームを開いているか
+    const [filterOpen, setFilterOpen] = useState(false) // 絞り込みの欄を開いているか
     const moves = useLiveQuery(getMoves)
 
     const rows = useLiveQuery(async () => {
@@ -48,6 +50,7 @@ export default function RecipesPage() {
     })
 
     const editing = rows?.find(x => x.recipe.id === editingId)
+    const activeFilters = countFilters(filter)
 
     // 手順の表示名(例: 2MP、メモ付きなら 2MP(目押し))
     const moveMap = new Map(moves?.map(m => [m.id, m]))
@@ -68,6 +71,7 @@ export default function RecipesPage() {
 
     const startEdit = (id: string) => {
         setEditingId(id)
+        setFormOpen(false) // 新規登録のフォームは閉じて、編集だけを開く
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
@@ -82,18 +86,35 @@ export default function RecipesPage() {
 
     return (
         <section>
+            {/* 上のボタン: 新規登録と絞り込みの開閉。フォームや絞り込みは押したときだけ開く。
+                新規登録のフォームを開いている間は絞り込みを、絞り込みの欄を開いている間は新規登録のボタンを出さない */}
+            {!formOpen && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+                    {!editing && !filterOpen && (
+                        <button onClick={() => setFormOpen(true)} style={{ fontWeight: 700 }}>＋ 新しいレシピ</button>
+                    )}
+                    <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}>
+                        絞り込み{activeFilters > 0 && `(${activeFilters})`} {filterOpen ? '▲' : '▼'}
+                    </button>
+                    {activeFilters > 0 && <button onClick={() => setFilter(emptyFilter)}>クリア</button>}
+                </div>
+            )}
+
+            {!formOpen && filterOpen && (
+                <RecipeFilter filter={filter} onChange={setFilter} starters={starters} tags={usedTags} />
+            )}
+
             {editing ? (
                 <RecipeForm
                     key={editing.recipe.id}
                     editing={{ recipe: editing.recipe, steps: editing.steps, tagIds: editing.tags.map(t => t.id) }}
                     onDone={() => setEditingId(null)}
                 />
-            ) : (
-                <RecipeForm key="new" />
+            ) : formOpen && (
+                <RecipeForm key="new" onDone={() => setFormOpen(false)} />
             )}
 
-            <RecipeFilter filter={filter} onChange={setFilter} starters={starters} tags={usedTags} />
-            <div style={{ fontSize: 13, opacity: 0.8 }}>
+            <div style={{ fontSize: 13, opacity: 0.8, marginTop: 8 }}>
                 {isFiltering(filter) ? `${visible.length}件 / 全${rows?.length ?? 0}件` : `全${rows?.length ?? 0}件`}
             </div>
 

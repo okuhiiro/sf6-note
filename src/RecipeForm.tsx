@@ -29,7 +29,7 @@ type DraftStep = { key: string; parentKey: string; moveId: string; inputNote: st
 
 type Props = {
     editing?: { recipe: Recipe; steps: Step[]; tagIds: string[] } // 渡されたら編集モード
-    onDone?: () => void                          // 更新・キャンセル後に呼ぶ
+    onDone?: () => void                          // 更新・キャンセル・閉じるのときに呼ぶ
 }
 
 export default function RecipeForm({ editing, onDone }: Props) {
@@ -369,7 +369,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
             <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={addToEnd}>手順を追加</button>
                 <button onClick={save} disabled={steps.length === 0 || missingMove}>{r ? '更新' : '保存'}</button>
-                {r && <button onClick={onDone}>キャンセル</button>}
+                {onDone && <button onClick={onDone}>{r ? 'キャンセル' : '閉じる'}</button>}
             </div>
             {missingMove && <span style={{ fontSize: 12, opacity: 0.7 }}>技が未選択の手順があります。選ぶと保存できます</span>}
         </div>

@@ -37,5 +37,8 @@ export const matchesFilter = (r: Recipe, f: Filter, tagIds: string[] = []) =>
     (f.favorite === '' || r.isFavorite) &&
     (f.tag === '' || tagIds.includes(f.tag))
 
+// 指定されている条件の数
+export const countFilters = (f: Filter) => Object.values(f).filter(v => v !== '').length
+
 // 何か条件が指定されているか
-export const isFiltering = (f: Filter) => Object.values(f).some(v => v !== '')
+export const isFiltering = (f: Filter) => countFilters(f) > 0
