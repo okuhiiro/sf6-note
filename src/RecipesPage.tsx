@@ -52,10 +52,19 @@ export default function RecipesPage() {
 
     const editing = rows?.find(x => x.recipe.id === editingId)
 
-    // 手順の表示名(例: 2MP、OR の技があれば 2LP/5LP、メモ付きなら 2MP(目押し))
+    // 手順の表示(例: 2MP、OR の技があれば 2LP/5LP、メモ付きなら 2MP(目押し))
     const moveMap = new Map(moves?.map(m => [m.id, m]))
     const notationOf = (s: Step) => stepNotation(s, moveMap)
-    const labelOf = (s: Step) => (s.inputNote ? `${notationOf(s)}(${s.inputNote})` : notationOf(s))
+    const labelOf = (s: Step) => (
+        <>
+            <span style={{ fontWeight: 700 }}>{notationOf(s)}</span>
+            {s.inputNote && (
+                <span style={{ fontSize: 10, opacity: 0.7, marginLeft: 4, fontWeight: 400 }}>
+                    ({s.inputNote})
+                </span>
+            )}
+        </>
+    )
 
     // 登録済みレシピで使われている始動技(OR の技も含む)だけを、技マスタの順番で
     const starterIds = new Set(rows?.flatMap(x => x.starterIds))

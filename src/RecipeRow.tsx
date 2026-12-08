@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import type { Mastery, Recipe, Step } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import { countSteps, hasBranch, mainPath, type Segment } from './stepTree'
@@ -8,7 +8,7 @@ type Props = {
     recipe: Recipe
     tree: Segment[]
     tagNames: string[]                 // 付いているタグの名前
-    label: (s: Step) => string         // 手順の表示名(メモ付き)
+    label: (s: Step) => ReactNode      // 手順の表示名(メモ付き)
     notation: (s: Step) => string      // 手順の表記だけ(要約用)
     editing: boolean
     onEdit: () => void
