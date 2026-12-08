@@ -4,7 +4,7 @@ import { db, getMoves, type Mastery, type Recipe, type Step, type Tag } from './
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
-import { buildTree, toSegments } from './stepTree'
+import { buildTree, moveIdsOf, stepNotation, toSegments } from './stepTree'
 import RecipeRow from './RecipeRow'
 
 // 習得度の切り替え。端末間のマージで新しいほうが残るように更新日時も変える
@@ -37,24 +37,28 @@ export default function RecipesPage() {
                 .filter(rt => rt.recipeId === r.id)
                 .map(rt => tagById.get(rt.tagId))
                 .filter((t): t is Tag => t !== undefined)
+            const tree = toSegments(buildTree(mySteps))
+            const first = tree[0]?.steps[0] // 先頭の手順
             return {
                 recipe: r,
                 steps: mySteps,
-                tree: toSegments(buildTree(mySteps)),
+                tree,
                 tags: myTags,
+                // 始動技として使える技(先頭の手順の技と、その OR の技)
+                starterIds: first ? moveIdsOf(first) : r.starterMoveId ? [r.starterMoveId] : [],
             }
         })
     })
 
     const editing = rows?.find(x => x.recipe.id === editingId)
 
-    // 手順の表示名(例: 2MP、メモ付きなら 2MP(目押し))
+    // 手順の表示名(例: 2MP、OR の技があれば 2LP/5LP、メモ付きなら 2MP(目押し))
     const moveMap = new Map(moves?.map(m => [m.id, m]))
-    const notationOf = (s: Step) => moveMap.get(s.moveId ?? '')?.notation ?? '?'
+    const notationOf = (s: Step) => stepNotation(s, moveMap)
     const labelOf = (s: Step) => (s.inputNote ? `${notationOf(s)}(${s.inputNote})` : notationOf(s))
 
-    // 登録済みレシピで使われている始動技だけを、技マスタの順番で
-    const starterIds = new Set(rows?.map(x => x.recipe.starterMoveId))
+    // 登録済みレシピで使われている始動技(OR の技も含む)だけを、技マスタの順番で
+    const starterIds = new Set(rows?.flatMap(x => x.starterIds))
     const starters = moves?.filter(m => starterIds.has(m.id)) ?? []
 
     // どこかのレシピに付いているタグだけを、名前順で(絞り込みの候補)
@@ -62,7 +66,8 @@ export default function RecipesPage() {
         .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
 
     // 条件に合うレシピだけ
-    const visible = rows?.filter(x => matchesFilter(x.recipe, filter, x.tags.map(t => t.id))) ?? []
+    const visible = rows?.filter(x =>
+        matchesFilter(x.recipe, filter, { tagIds: x.tags.map(t => t.id), starterIds: x.starterIds })) ?? []
 
     const startEdit = (id: string) => {
         setEditingId(id)

@@ -32,10 +32,12 @@ export const emptyFilter: Filter = {
 // 何も選んでいなければ OK、選んでいれば、そのどれかと同じなら OK
 const anyOf = <T,>(selected: T[], value: T) => selected.length === 0 || selected.includes(value)
 
-// レシピが条件に合うか(tagIds はそのレシピに付いているタグ)
-export const matchesFilter = (r: Recipe, f: Filter, tagIds: string[] = []) =>
+// レシピが条件に合うか
+//   tagIds: そのレシピに付いているタグ
+//   starterIds: 始動技として使える技(先頭の手順の技と、その OR の技)
+export const matchesFilter = (r: Recipe, f: Filter, { tagIds, starterIds }: { tagIds: string[]; starterIds: string[] }) =>
     anyOf(f.kind, r.kind) &&
-    anyOf(f.starterMoveId, r.starterMoveId ?? '') &&
+    (f.starterMoveId.length === 0 || f.starterMoveId.some(id => starterIds.includes(id))) &&
     anyOf(f.hitState, r.hitState) &&
     anyOf(f.position, r.position) &&
     (f.maxDrive === '' || r.driveCost <= Number(f.maxDrive)) &&

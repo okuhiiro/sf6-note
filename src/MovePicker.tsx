@@ -11,12 +11,13 @@ type Props = {
     moves: Move[]       // 技マスタ(公式の順番)
     frequent: Move[]    // よく使う技(使った回数の多い順)
     value: string       // 今選ばれている技の id('' なら未選択)
+    disabledIds?: string[] // 選べない技の id(OR の技を選ぶとき、その手順で選択済みの技)
     onSelect: (moveId: string) => void
     onClose: () => void
 }
 
 // 技を選ぶパネル: 分類タブ + 技のボタン一覧 + 検索
-export default function MovePicker({ moves, frequent, value, onSelect, onClose }: Props) {
+export default function MovePicker({ moves, frequent, value, disabledIds = [], onSelect, onClose }: Props) {
     const current = moves.find(m => m.id === value)
     const hasOther = moves.some(m => !m.category)
 
@@ -62,6 +63,7 @@ export default function MovePicker({ moves, frequent, value, onSelect, onClose }
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 4 }}>
                 {list.map(m => (
                     <button key={m.id} onClick={() => onSelect(m.id)} title={`${m.notation} ${m.name}`}
+                        disabled={disabledIds.includes(m.id)}
                         style={{
                             minHeight: 44,
                             minWidth: 0,

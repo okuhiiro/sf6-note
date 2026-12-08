@@ -177,7 +177,11 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
 
             await db.steps.where('recipeId').equals(r.id).delete()
             await db.steps.bulkPut(
-                (stepsByRecipe.get(r.id) ?? []).map(s => ({ ...s, moveId: mapMove(s.moveId) })),
+                (stepsByRecipe.get(r.id) ?? []).map(s => ({
+                    ...s,
+                    moveId: mapMove(s.moveId),
+                    altMoveIds: s.altMoveIds?.map(id => moveIdMap.get(id) ?? id),
+                })),
             )
 
             await db.recipeTags.where('recipeId').equals(r.id).delete()

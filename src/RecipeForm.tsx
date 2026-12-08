@@ -5,7 +5,7 @@ import {
     type Kind, type HitState, type Position, type Recipe, type Step,
 } from './db'
 import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
-import { buildTree, routeText, toSegments } from './stepTree'
+import { buildTree, moveIdsOf, routeText, stepNotation, toSegments } from './stepTree'
 import MovePicker from './MovePicker'
 
 // 1列のグリッド。minmax(0, 1fr) で、中身(長い技名のプルダウンなど)より狭く縮めるようにする。
@@ -25,7 +25,18 @@ const chipStyle = (selected: boolean) => ({
 })
 
 // 保存前の手順(画面の中だけで使う)。parentKey は直前の手順の key('' なら先頭)
-type DraftStep = { key: string; parentKey: string; moveId: string; inputNote: string }
+// altMoveIds は OR で使える技(例: 2LP OR 5LP)。続きは共通
+type DraftStep = { key: string; parentKey: string; moveId: string; altMoveIds: string[]; inputNote: string }
+
+// OR の技のボタン
+const altChipStyle = {
+    fontSize: 12,
+    padding: '2px 8px',
+    borderRadius: 12,
+    border: '1px solid #8886',
+    background: 'transparent',
+    color: 'inherit',
+}
 
 type Props = {
     editing?: { recipe: Recipe; steps: Step[]; tagIds: string[] } // 渡されたら編集モード
@@ -39,13 +50,15 @@ export default function RecipeForm({ editing, onDone }: Props) {
     const usage = useLiveQuery(async () => {
         const counts = new Map<string, number>()
         for (const s of await db.steps.toArray()) {
-            if (s.moveId) counts.set(s.moveId, (counts.get(s.moveId) ?? 0) + 1)
+            for (const id of moveIdsOf(s)) counts.set(id, (counts.get(id) ?? 0) + 1)
         }
         return counts
     })
 
-    // 技選びのパネルを開いている手順の key(null なら閉じている)
-    const [pickingKey, setPickingKey] = useState<string | null>(null)
+    // 技選びのパネルを開いている手順の key と、OR の技を選んでいるか(null なら閉じている)
+    const [picking, setPicking] = useState<{ key: string; alt: boolean } | null>(null)
+    const isPicking = (key: string, alt: boolean) => picking?.key === key && picking.alt === alt
+    const togglePicking = (key: string, alt: boolean) => setPicking(isPicking(key, alt) ? null : { key, alt })
     const r = editing?.recipe
 
     // 編集モードなら、既存の値を初期値にする
@@ -77,6 +90,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
             key: s.id,
             parentKey: s.parentId && ids.has(s.parentId) ? s.parentId : '',
             moveId: s.moveId ?? '',
+            altMoveIds: s.altMoveIds ?? [],
             inputNote: s.inputNote,
         }))
     })
@@ -92,8 +106,8 @@ export default function RecipeForm({ editing, onDone }: Props) {
     // 足した手順は技が未選択のまま、すぐに技選びのパネルを開く
     const addNext = (parentKey: string) => {
         const key = newId()
-        setSteps([...steps, { key, parentKey, moveId: '', inputNote: '' }])
-        setPickingKey(key)
+        setSteps([...steps, { key, parentKey, moveId: '', altMoveIds: [], inputNote: '' }])
+        setPicking({ key, alt: false })
     }
 
     // よく使う技: 使った回数の多い順に12個
@@ -172,7 +186,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
             }
         }
         setSteps(steps.filter(s => !removed.has(s.key)))
-        if (pickingKey && removed.has(pickingKey)) setPickingKey(null)
+        if (picking && removed.has(picking.key)) setPicking(null)
     }
 
     const save = async () => {
@@ -192,13 +206,11 @@ export default function RecipeForm({ editing, onDone }: Props) {
                 parentId: s.parentKey || undefined,
                 order,
                 moveId: s.moveId || undefined,
+                altMoveIds: s.altMoveIds.length > 0 ? s.altMoveIds : undefined,
                 inputNote: s.inputNote,
             }
         })
-        const autoTitle = routeText(
-            toSegments(buildTree(newSteps)),
-            s => moveMap.get(s.moveId ?? '')?.notation ?? '?',
-        )
+        const autoTitle = routeText(toSegments(buildTree(newSteps)), s => stepNotation(s, moveMap))
 
         // 新規でも編集でも共通の項目
         const fields = {
@@ -249,38 +261,63 @@ export default function RecipeForm({ editing, onDone }: Props) {
         setSteps([])
     }
 
-    // 手順1行分: 1行目に技、2行目にメモと操作ボタン
+    // 選んだ技を手順に入れる。本命の技なら差し替え、OR の技なら足す(同じ技は二重に入れない)
+    const selectMove = (s: DraftStep, id: string, alt: boolean) => {
+        if (!alt) {
+            updateStep(s.key, { moveId: id, altMoveIds: s.altMoveIds.filter(x => x !== id) })
+        } else if (id !== s.moveId && !s.altMoveIds.includes(id)) {
+            updateStep(s.key, { altMoveIds: [...s.altMoveIds, id] })
+        }
+        setPicking(null)
+    }
+
+    // 手順1行分: 1行目に技、(あれば)OR の技、最後の行にメモと操作ボタン
     const row = (s: DraftStep, depth: number, mark: string) => (
         <div key={s.key} style={{ ...oneColumn, paddingLeft: depth * 16, gap: 4, marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                 {/* 分岐の印。枝の続きの行は、印と同じ幅を空けて枝の技とそろえる */}
                 {depth > 0 && <span style={{ opacity: 0.6, visibility: mark ? 'visible' : 'hidden' }}>{mark || '└'}</span>}
                 {/* 押すと技選びのパネルを開く */}
-                <button onClick={() => setPickingKey(pickingKey === s.key ? null : s.key)}
-                    aria-expanded={pickingKey === s.key}
+                <button onClick={() => togglePicking(s.key, false)}
+                    aria-expanded={isPicking(s.key, false)}
                     style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {moveById.get(s.moveId)
                         ? <><strong>{moveById.get(s.moveId)?.notation}</strong> {moveById.get(s.moveId)?.name}</>
                         : <span style={{ opacity: 0.6 }}>技を選ぶ ▼</span>}
                 </button>
+                {/* OR で使える技を足す(続きは共通)。技選びを開いている間は「－OR」になり、押すと閉じる */}
+                <button onClick={() => togglePicking(s.key, true)} aria-expanded={isPicking(s.key, true)}
+                    disabled={!s.moveId} title="この手順と OR で使える技を足す(続きは共通)">
+                    {isPicking(s.key, true) ? '－' : '＋'}OR
+                </button>
             </div>
-            {pickingKey === s.key && moves && (
+            {s.altMoveIds.length > 0 && (
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', paddingLeft: depth > 0 ? 16 : 0 }}>
+                    <span style={{ fontSize: 12, opacity: 0.7 }}>OR:</span>
+                    {s.altMoveIds.map(id => (
+                        <button key={id} onClick={() => updateStep(s.key, { altMoveIds: s.altMoveIds.filter(x => x !== id) })}
+                            title={`${moveById.get(id)?.name ?? ''} を外す`} style={altChipStyle}>
+                            {moveById.get(id)?.notation ?? '?'} ×
+                        </button>
+                    ))}
+                </div>
+            )}
+            {picking?.key === s.key && moves && (
                 <MovePicker
+                    key={picking.alt ? 'alt' : 'main'}
                     moves={moves}
                     frequent={frequent}
-                    value={s.moveId}
-                    onSelect={id => {
-                        updateStep(s.key, { moveId: id })
-                        setPickingKey(null)
-                    }}
-                    onClose={() => setPickingKey(null)}
+                    value={picking.alt ? '' : s.moveId}
+                    disabledIds={picking.alt ? moveIdsOf(s) : undefined}
+                    onSelect={id => selectMove(s, id, picking.alt)}
+                    onClose={() => setPicking(null)}
                 />
             )}
             <div style={{ display: 'flex', gap: 4, paddingLeft: depth > 0 ? 16 : 0 }}>
                 <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
                     placeholder="メモ(目押し等)" style={{ flex: 1, minWidth: 0 }} />
                 <button onClick={() => addNext(s.key)} title="この手順の次に足す">＋続き</button>
-                <button onClick={() => addNext(s.parentKey)} title="この手順と入れ替えられる技を足す">＋分岐</button>
+                <button onClick={() => addNext(s.parentKey)} title="ここから別の続きに分かれる手順を足す">＋分岐</button>
                 <button onClick={() => removeStep(s.key)} title="この手順と、その後の手順を消す">×</button>
             </div>
         </div>
