@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMoves, type Mastery, type Recipe, type Step, type Tag } from './db'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
-import { countFilters, emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
+import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
 import { buildTree, toSegments } from './stepTree'
 import RecipeRow from './RecipeRow'
 
@@ -47,7 +47,6 @@ export default function RecipesPage() {
     })
 
     const editing = rows?.find(x => x.recipe.id === editingId)
-    const activeFilters = countFilters(filter)
 
     // 手順の表示名(例: 2MP、メモ付きなら 2MP(目押し))
     const moveMap = new Map(moves?.map(m => [m.id, m]))
@@ -67,7 +66,8 @@ export default function RecipesPage() {
 
     const startEdit = (id: string) => {
         setEditingId(id)
-        setFormOpen(false) // 新規登録のフォームは閉じて、編集だけを開く
+        setFormOpen(false) // 新規登録のフォームと絞り込みの欄は閉じて、編集だけを開く
+        setFilterOpen(false)
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
@@ -83,18 +83,22 @@ export default function RecipesPage() {
     return (
         <section>
             {/* 上のボタン: 新規登録と絞り込みの開閉。フォームや絞り込みは押したときだけ開く。
-                新規登録のフォームを開いている間は絞り込みを、絞り込みの欄を開いている間は新規登録のボタンを出さない */}
-            {!formOpen && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-                    {!editing && !filterOpen && (
-                        <button onClick={() => setFormOpen(true)} style={{ fontWeight: 700 }}>＋ 新しいレシピ</button>
-                    )}
-                    <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}>
-                        絞り込み{activeFilters > 0 && `(${activeFilters})`} {filterOpen ? '▲' : '▼'}
-                    </button>
-                    {activeFilters > 0 && <button onClick={() => setFilter(emptyFilter)}>クリア</button>}
-                </div>
-            )}
+                新規登録と絞り込みのボタンは「＋」で開き、開いている間は「－」になって、押すと閉じる。
+                新規登録のフォームを開いている間は、絞り込みとクリアのボタンを押せなくする。
+                絞り込みの欄を開いている間は、新規登録のボタンを押せなくする。
+                レシピの編集中は、3つとも押せなくする */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+                <button onClick={() => setFormOpen(!formOpen)} aria-expanded={formOpen} disabled={filterOpen || !!editing}
+                    style={{ fontWeight: 700 }}>
+                    {formOpen ? '－' : '＋'} 新しいレシピ
+                </button>
+                <button onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen} disabled={formOpen || !!editing}>
+                    {filterOpen ? '－' : '＋'} 絞り込み
+                </button>
+                {isFiltering(filter) && (
+                    <button onClick={() => setFilter(emptyFilter)} disabled={formOpen || !!editing}>クリア</button>
+                )}
+            </div>
 
             {!formOpen && filterOpen && (
                 <RecipeFilter filter={filter} onChange={setFilter} starters={starters} tags={usedTags} />
@@ -107,7 +111,7 @@ export default function RecipesPage() {
                     onDone={() => setEditingId(null)}
                 />
             ) : formOpen && (
-                <RecipeForm key="new" onDone={() => setFormOpen(false)} />
+                <RecipeForm key="new" />
             )}
 
             <div style={{ fontSize: 13, opacity: 0.8, marginTop: 8 }}>
