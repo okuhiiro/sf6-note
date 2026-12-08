@@ -71,7 +71,10 @@ export default function RecipesPage() {
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
-    const remove = async (id: string) => {
+    // 削除。元に戻せないので、押したときに確認する
+    const remove = async (r: Recipe) => {
+        if (!window.confirm(`レシピ「${r.title || '(タイトルなし)'}」を削除します。元に戻せません。よろしいですか?`)) return
+        const id = r.id
         if (id === editingId) setEditingId(null)
         await db.transaction('rw', db.recipes, db.steps, db.recipeTags, async () => {
             await db.steps.where('recipeId').equals(id).delete()
@@ -129,7 +132,7 @@ export default function RecipesPage() {
                         notation={notationOf}
                         editing={r.id === editingId}
                         onEdit={() => startEdit(r.id)}
-                        onRemove={() => remove(r.id)}
+                        onRemove={() => remove(r)}
                         onChangeMastery={m => changeMastery(r, m)}
                     />
                 ))}
