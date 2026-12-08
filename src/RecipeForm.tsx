@@ -46,15 +46,6 @@ type Props = {
 export default function RecipeForm({ editing, onDone }: Props) {
     const moves = useLiveQuery(getMoves)
 
-    // 技ごとに、登録済みの手順で使われた回数(「よく使う」タブ用)
-    const usage = useLiveQuery(async () => {
-        const counts = new Map<string, number>()
-        for (const s of await db.steps.toArray()) {
-            for (const id of moveIdsOf(s)) counts.set(id, (counts.get(id) ?? 0) + 1)
-        }
-        return counts
-    })
-
     // 技選びのパネルを開いている手順の key と、OR の技を選んでいるか(null なら閉じている)
     const [picking, setPicking] = useState<{ key: string; alt: boolean } | null>(null)
     const isPicking = (key: string, alt: boolean) => picking?.key === key && picking.alt === alt
@@ -110,11 +101,6 @@ export default function RecipeForm({ editing, onDone }: Props) {
         setPicking({ key, alt: false })
     }
 
-    // よく使う技: 使った回数の多い順に12個
-    const frequent = (moves ?? [])
-        .filter(m => usage?.has(m.id))
-        .sort((a, b) => (usage?.get(b.id) ?? 0) - (usage?.get(a.id) ?? 0))
-        .slice(0, 12)
     const moveById = new Map(moves?.map(m => [m.id, m]))
 
     // 技が未選択の手順があるか(あれば保存できない)
@@ -306,7 +292,6 @@ export default function RecipeForm({ editing, onDone }: Props) {
                 <MovePicker
                     key={picking.alt ? 'alt' : 'main'}
                     moves={moves}
-                    frequent={frequent}
                     value={picking.alt ? '' : s.moveId}
                     disabledIds={picking.alt ? moveIdsOf(s) : undefined}
                     onSelect={id => selectMove(s, id, picking.alt)}
