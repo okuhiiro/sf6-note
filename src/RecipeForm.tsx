@@ -49,7 +49,6 @@ export default function RecipeForm({ editing, onDone }: Props) {
     // 技選びのパネルを開いている手順の key と、OR の技を選んでいるか(null なら閉じている)
     const [picking, setPicking] = useState<{ key: string; alt: boolean } | null>(null)
     const isPicking = (key: string, alt: boolean) => picking?.key === key && picking.alt === alt
-    const togglePicking = (key: string, alt: boolean) => setPicking(isPicking(key, alt) ? null : { key, alt })
     const r = editing?.recipe
 
     // 編集モードなら、既存の値を初期値にする
@@ -93,11 +92,29 @@ export default function RecipeForm({ editing, onDone }: Props) {
     // ある手順の次に続く手順(2つ以上なら分岐)
     const childrenOf = (parentKey: string) => steps.filter(s => s.parentKey === parentKey)
 
+    // 技選びのパネルを開いていた手順が、技を選ばないままなら消す(続きの手順があれば残す)。
+    // keep の手順は消さない(同じ手順のパネルを開き直すときや、その手順に続きを足すとき)
+    const dropEmptyPicked = (list: DraftStep[], keep?: string) => {
+        if (!picking || picking.key === keep) return list
+        const cur = list.find(s => s.key === picking.key)
+        if (!cur || cur.moveId || list.some(s => s.parentKey === cur.key)) return list
+        return list.filter(s => s !== cur)
+    }
+
+    // 技選びのパネルを開く・閉じる・別の手順に切り替える。
+    // それまで開いていた手順が技を選ばないままなら、その手順は消す
+    const changePicking = (next: { key: string; alt: boolean } | null) => {
+        const rest = dropEmptyPicked(steps, next?.key)
+        if (rest !== steps) setSteps(rest)
+        setPicking(next)
+    }
+    const togglePicking = (key: string, alt: boolean) => changePicking(isPicking(key, alt) ? null : { key, alt })
+
     // parentKey の手順の次に、手順を1つ足す(すでに続きがあれば分岐になる)
     // 足した手順は技が未選択のまま、すぐに技選びのパネルを開く
-    const addNext = (parentKey: string) => {
+    const addNext = (parentKey: string, base = dropEmptyPicked(steps, parentKey)) => {
         const key = newId()
-        setSteps([...steps, { key, parentKey, moveId: '', altMoveIds: [], inputNote: '' }])
+        setSteps([...base, { key, parentKey, moveId: '', altMoveIds: [], inputNote: '' }])
         setPicking({ key, alt: false })
     }
 
@@ -146,13 +163,16 @@ export default function RecipeForm({ editing, onDone }: Props) {
         await deleteTags(unusedTagIds)
     }
 
-    // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す
+    // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す。
+    // 技を選ばないままの手順は先に消してから末尾を探す(空の手順の後ろに足さない)
     const addToEnd = () => {
+        const base = dropEmptyPicked(steps)
+        const firstChild = (key: string) => base.find(s => s.parentKey === key)
         let parentKey = ''
-        for (let first = childrenOf(parentKey)[0]; first; first = childrenOf(parentKey)[0]) {
+        for (let first = firstChild(parentKey); first; first = firstChild(parentKey)) {
             parentKey = first.key
         }
-        addNext(parentKey)
+        addNext(parentKey, base)
     }
 
     const updateStep = (key: string, patch: Partial<DraftStep>) =>
@@ -295,7 +315,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
                     value={picking.alt ? '' : s.moveId}
                     disabledIds={picking.alt ? moveIdsOf(s) : undefined}
                     onSelect={id => selectMove(s, id, picking.alt)}
-                    onClose={() => setPicking(null)}
+                    onClose={() => changePicking(null)}
                 />
             )}
             <div style={{ display: 'flex', gap: 4, paddingLeft: depth > 0 ? 16 : 0 }}>
