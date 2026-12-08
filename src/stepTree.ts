@@ -38,12 +38,12 @@ export const toSegments = (nodes: StepNode[]): Segment[] =>
         return { steps: chain, branches: toSegments(cur.children) }
     })
 
-// 1行の文字にする(例: 5LK > 5LP > (623HP / 236HP > j.PP))
+// 1行の文字にする(例: 5LK › 5LP › (623HP / 236HP › j.PP))。区切りは手順の表示と同じ ›
 export const routeText = (segments: Segment[], label: (s: Step) => string): string =>
     segments
         .map(seg => {
-            const head = seg.steps.map(label).join(' > ')
-            return seg.branches.length > 0 ? `${head} > (${routeText(seg.branches, label)})` : head
+            const head = seg.steps.map(label).join(' › ')
+            return seg.branches.length > 0 ? `${head} › (${routeText(seg.branches, label)})` : head
         })
         .join(' / ')
 
