@@ -15,44 +15,34 @@ type Props = {
     onClose: () => void
 }
 
-// 技を選ぶパネル: 分類タブ + 技のボタン一覧 + 検索
+// 技を選ぶパネル: 分類タブ + 技のボタン一覧
 export default function MovePicker({ moves, value, disabledIds = [], onSelect, onClose }: Props) {
     const current = moves.find(m => m.id === value)
     const hasOther = moves.some(m => !m.category)
 
     // 最初に開くタブ: 選択中の技の分類、なければ通常技
     const [tab, setTab] = useState<Tab>(current ? current.category ?? 'other' : 'normal')
-    const [query, setQuery] = useState('')
 
     const tabs: { key: Tab; label: string }[] = [
         ...Object.entries(CATEGORY_LABEL).map(([key, label]) => ({ key: key as MoveCategory, label })),
         ...(hasOther ? [{ key: 'other' as const, label: 'その他' }] : []),
     ]
 
-    // 検索中は分類に関係なく、表記か技名に含まれる技を出す
-    const q = query.trim().toLowerCase()
-    const list = q
-        ? moves.filter(m => m.notation.toLowerCase().includes(q) || m.name.toLowerCase().includes(q))
-        : moves.filter(m => (m.category ?? 'other') === tab)
+    // 選んでいる分類の技
+    const list = moves.filter(m => (m.category ?? 'other') === tab)
 
     return (
         <div style={{ border: '1px solid #8886', borderRadius: 8, padding: 8, display: 'grid', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 4 }}>
-                <input value={query} onChange={e => setQuery(e.target.value)} placeholder="表記・技名で検索(例: 236)"
-                    style={{ flex: 1, minWidth: 0 }} />
-                <button onClick={onClose}>閉じる</button>
+            {/* 分類のタブと、右端に閉じるボタン */}
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {tabs.map(t => (
+                    <button key={t.key} onClick={() => setTab(t.key)} aria-pressed={tab === t.key}
+                        style={{ fontWeight: tab === t.key ? 700 : 400, opacity: tab === t.key ? 1 : 0.7 }}>
+                        {t.label}
+                    </button>
+                ))}
+                <button onClick={onClose} style={{ marginLeft: 'auto' }}>閉じる</button>
             </div>
-
-            {!q && (
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {tabs.map(t => (
-                        <button key={t.key} onClick={() => setTab(t.key)} aria-pressed={tab === t.key}
-                            style={{ fontWeight: tab === t.key ? 700 : 400, opacity: tab === t.key ? 1 : 0.7 }}>
-                            {t.label}
-                        </button>
-                    ))}
-                </div>
-            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 4 }}>
                 {list.map(m => (
