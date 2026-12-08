@@ -4,8 +4,8 @@ import { CATEGORY_LABEL } from './labels'
 
 type Tab = MoveCategory | 'other'
 
-// 長い文字はボタンからはみ出さないように「…」で省略する
-const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
+// 長い表記・技名は「…」で切らずに折り返して全部出す(スマホではマウスを乗せた説明が出ないため)
+const wrap = { overflowWrap: 'anywhere' } as const
 
 type Props = {
     moves: Move[]       // 技マスタ(公式の順番)
@@ -63,10 +63,14 @@ export default function MovePicker({ moves, value, disabledIds = [], onSelect, o
                             minWidth: 0,
                             padding: '4px 6px',
                             textAlign: 'left',
+                            // 同じ行のボタンは一番高いものにそろうので、中身は上に寄せる
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'flex-start',
                             outline: m.id === value ? '2px solid currentColor' : undefined,
                         }}>
-                        <div style={{ fontWeight: 700, fontSize: 14, ...ellipsis }}>{m.notation}</div>
-                        <div style={{ fontSize: 11, opacity: 0.7, ...ellipsis }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, ...wrap }}>{m.notation}</div>
+                        <div style={{ fontSize: 11, opacity: 0.7, lineHeight: 1.3, ...wrap }}>
                             {m.name}
                         </div>
                     </button>
