@@ -344,13 +344,13 @@ export default function RecipeForm({ editing, onDone }: Props) {
             {r && <strong>編集中: {r.title}</strong>}
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <select value={kind} onChange={e => setKind(e.target.value as Kind)}>
+                <select value={kind} onChange={e => setKind(e.target.value as Kind)} aria-label="種別">
                     {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
                 <select value={contact} onChange={e => setContact(e.target.value as Contact)} aria-label="当たり方">
                     {Object.entries(CONTACT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
-                <select value={position} onChange={e => setPosition(e.target.value as Position)}>
+                <select value={position} onChange={e => setPosition(e.target.value as Position)} aria-label="位置">
                     {Object.entries(POSITION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
             </div>

@@ -77,12 +77,12 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
                 <span style={labelStyle}>ゲージ</span>
                 <div style={chipsStyle}>
                     <select value={filter.maxDrive} onChange={e => onChange({ ...filter, maxDrive: e.target.value })}
-                        style={filter.maxDrive !== '' ? activeStyle : undefined}>
+                        aria-label="Dゲージ" style={filter.maxDrive !== '' ? activeStyle : undefined}>
                         <option value="">Dゲージ: 指定なし</option>
                         {[0, 1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>Dゲージ: {n}本以下</option>)}
                     </select>
                     <select value={filter.maxSa} onChange={e => onChange({ ...filter, maxSa: e.target.value })}
-                        style={filter.maxSa !== '' ? activeStyle : undefined}>
+                        aria-label="SA" style={filter.maxSa !== '' ? activeStyle : undefined}>
                         <option value="">SA: 指定なし</option>
                         {[0, 1, 2, 3].map(n => <option key={n} value={n}>SA: {n}本以下</option>)}
                     </select>
