@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
     db, newId, CHARACTER_ID, getMoves,
-    type Kind, type HitState, type Position, type Recipe, type Step,
+    type Kind, type Contact, type Position, type Recipe, type Step,
 } from './db'
-import { KIND_LABEL, HIT_LABEL, POSITION_LABEL } from './labels'
+import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL } from './labels'
 import { buildTree, moveIdsOf, routeText, stepNotation, toSegments } from './stepTree'
 import MovePicker from './MovePicker'
 
@@ -54,7 +54,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
     // 編集モードなら、既存の値を初期値にする
     const [kind, setKind] = useState<Kind>(r?.kind ?? 'combo')
     const [title, setTitle] = useState(r?.title ?? '')
-    const [hitState, setHitState] = useState<HitState>(r?.hitState ?? 'normal')
+    const [contact, setContact] = useState<Contact>(r?.contact ?? 'normal')
     const [position, setPosition] = useState<Position>(r?.position ?? 'center')
     const [driveCost, setDriveCost] = useState(r?.driveCost ?? 0)
     const [saCost, setSaCost] = useState(r?.saCost ?? 0)
@@ -224,7 +224,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
             title: title.trim() || autoTitle,
             notes,
             starterMoveId: childrenOf('')[0]?.moveId || undefined, // 先頭の手順
-            hitState,
+            contact,
             position,
             driveCost,
             saCost,
@@ -347,8 +347,8 @@ export default function RecipeForm({ editing, onDone }: Props) {
                 <select value={kind} onChange={e => setKind(e.target.value as Kind)}>
                     {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
-                <select value={hitState} onChange={e => setHitState(e.target.value as HitState)}>
-                    {Object.entries(HIT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                <select value={contact} onChange={e => setContact(e.target.value as Contact)} aria-label="当たり方">
+                    {Object.entries(CONTACT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
                 <select value={position} onChange={e => setPosition(e.target.value as Position)}>
                     {Object.entries(POSITION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

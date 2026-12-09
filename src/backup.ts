@@ -1,10 +1,10 @@
-import { db, type Move, type Recipe, type Step, type Tag, type RecipeTag } from './db'
+import { db, upgradeRecipe, type Move, type Recipe, type Step, type Tag, type RecipeTag } from './db'
 import { linearToTree } from './stepTree'
 import { groupBy } from './util'
 
 // ファイルの目印と形式のバージョン(データの形を変えたら上げる)
 const APP_ID = 'sf6-combo-note'
-const FORMAT_VERSION = 2 // 2: 手順の分岐(parentId)に対応
+const FORMAT_VERSION = 3 // 2: 手順の分岐(parentId)に対応 / 3: レシピの hitState を contact(当たり方)に改名
 
 export type BackupData = {
     moves: Move[]
@@ -96,6 +96,8 @@ export const parseBackup = (text: string): BackupData => {
     const result = data as unknown as BackupData
     // 形式1(分岐なし)のファイルは、手順を一本道の木に変換する
     if (json.formatVersion < 2) result.steps = linearToTree(result.steps)
+    // 形式2までのファイルは、レシピの hitState を contact(当たり方)に移す
+    if (json.formatVersion < 3) result.recipes = result.recipes.map(upgradeRecipe)
     return result
 }
 

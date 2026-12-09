@@ -3,7 +3,8 @@ import { linearToTree } from './stepTree'
 
 // ---- 選択肢の型 ----
 export type Kind = 'combo' | 'link' | 'setplay'
-export type HitState = 'normal' | 'counter' | 'punishCounter'
+// 当たり方(ヒットかガードか、ヒットならカウンターなど)
+export type Contact = 'normal' | 'counter' | 'punishCounter' | 'guard'
 export type Position = 'center' | 'nearCorner' | 'corner'
 // 習得度 0: 未着手 / 1: 練習中 / 2: トレモ安定 / 3: 実戦投入
 export type Mastery = 0 | 1 | 2 | 3
@@ -16,7 +17,7 @@ export interface Recipe {
     kind: Kind
     title: string
     starterMoveId?: string  // 始動技(Move の id)
-    hitState: HitState
+    contact: Contact        // 当たり方(v4 までは hitState という名前だった)
     position: Position
     driveCost: number       // Dゲージ消費(本)
     saCost: number          // SAゲージ消費(本)
@@ -106,6 +107,21 @@ db.version(3).stores({
 db.version(4).stores({}).upgrade(async tx => {
     const steps = (await tx.table('steps').toArray()) as Step[]
     await tx.table('steps').bulkPut(linearToTree(steps))
+})
+
+// 古い形のレシピ(当たり方が hitState という名前)を今の形にする。値はそのまま移す
+export type OldRecipe = Omit<Recipe, 'contact'> & { contact?: Contact; hitState?: Contact }
+export const upgradeRecipe = (r: OldRecipe): Recipe => {
+    const { hitState, ...rest } = r
+    return { ...rest, contact: rest.contact ?? hitState ?? 'normal' }
+}
+
+// v5: レシピの hitState を contact(当たり方)に名前を変える(ガードも入るため)。値はそのまま移す
+db.version(5).stores({
+    recipes: 'id, characterId, kind, starterMoveId, contact, position, createdAt',
+}).upgrade(async tx => {
+    const recipes = (await tx.table('recipes').toArray()) as OldRecipe[]
+    await tx.table('recipes').bulkPut(recipes.map(upgradeRecipe))
 })
 
 export const newId = () => crypto.randomUUID()

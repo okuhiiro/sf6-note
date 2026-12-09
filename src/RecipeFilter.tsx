@@ -1,5 +1,5 @@
 import type { Move, Tag } from './db'
-import { KIND_LABEL, HIT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
+import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import type { Filter, ListKey } from './filter'
 
 type Props = {
@@ -67,7 +67,7 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
             {row('種別', 'kind', fromLabels(KIND_LABEL))}
             {starters.length > 0 && row('始動技', 'starterMoveId',
                 starters.map(m => ({ value: m.id, label: m.notation, title: m.name })))}
-            {row('ヒット', 'hitState', fromLabels(HIT_LABEL))}
+            {row('当たり方', 'contact', fromLabels(CONTACT_LABEL))}
             {row('位置', 'position', fromLabels(POSITION_LABEL))}
             {row('習得度', 'mastery', fromLabels(MASTERY_LABEL))}
             {tags.length > 0 && row('タグ', 'tag', tags.map(t => ({ value: t.id, label: `#${t.name}` })))}

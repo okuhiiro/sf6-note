@@ -1,4 +1,4 @@
-import type { Kind, HitState, Position, Recipe } from './db'
+import type { Kind, Contact, Position, Recipe } from './db'
 
 // 絞り込み条件
 //   一覧の項目(種別・始動技など): 選んだもののどれかに当てはまれば OK(OR)。空なら指定なし
@@ -7,7 +7,7 @@ import type { Kind, HitState, Position, Recipe } from './db'
 export type Filter = {
     kind: Kind[]
     starterMoveId: string[]
-    hitState: HitState[]
+    contact: Contact[]
     position: Position[]
     maxDrive: string
     maxSa: string
@@ -16,12 +16,12 @@ export type Filter = {
 }
 
 // 複数選べる項目の名前
-export type ListKey = 'kind' | 'starterMoveId' | 'hitState' | 'position' | 'mastery' | 'tag'
+export type ListKey = 'kind' | 'starterMoveId' | 'contact' | 'position' | 'mastery' | 'tag'
 
 export const emptyFilter: Filter = {
     kind: [],
     starterMoveId: [],
-    hitState: [],
+    contact: [],
     position: [],
     maxDrive: '',
     maxSa: '',
@@ -38,7 +38,7 @@ const anyOf = <T,>(selected: T[], value: T) => selected.length === 0 || selected
 export const matchesFilter = (r: Recipe, f: Filter, { tagIds, starterIds }: { tagIds: string[]; starterIds: string[] }) =>
     anyOf(f.kind, r.kind) &&
     (f.starterMoveId.length === 0 || f.starterMoveId.some(id => starterIds.includes(id))) &&
-    anyOf(f.hitState, r.hitState) &&
+    anyOf(f.contact, r.contact) &&
     anyOf(f.position, r.position) &&
     (f.maxDrive === '' || r.driveCost <= Number(f.maxDrive)) &&
     (f.maxSa === '' || r.saCost <= Number(f.maxSa)) &&
