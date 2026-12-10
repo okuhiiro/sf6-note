@@ -38,7 +38,7 @@ const anyOf = <T,>(selected: T[], value: T) => selected.length === 0 || selected
 export const matchesFilter = (r: Recipe, f: Filter, { tagIds, starterIds }: { tagIds: string[]; starterIds: string[] }) =>
     anyOf(f.kind, r.kind) &&
     (f.starterMoveId.length === 0 || f.starterMoveId.some(id => starterIds.includes(id))) &&
-    anyOf(f.contact, r.contact) &&
+    (f.contact.length === 0 || f.contact.some(c => r.contacts.includes(c))) && // レシピの当たり方のどれかが合えば OK
     anyOf(f.position, r.position) &&
     (f.maxDrive === '' || r.driveCost <= Number(f.maxDrive)) &&
     (f.maxSa === '' || r.saCost <= Number(f.maxSa)) &&

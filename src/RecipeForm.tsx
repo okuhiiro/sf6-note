@@ -28,6 +28,9 @@ const chipStyle = (selected: boolean) => ({
 // altMoveIds は OR で使える技(例: 2LP OR 5LP)。続きは共通
 type DraftStep = { key: string; parentKey: string; moveId: string; altMoveIds: string[]; inputNote: string }
 
+// 当たり方の選択肢(表示する順番)
+const ALL_CONTACTS = Object.keys(CONTACT_LABEL) as Contact[]
+
 // OR の技のボタン
 const altChipStyle = {
     fontSize: 12,
@@ -54,7 +57,13 @@ export default function RecipeForm({ editing, onDone }: Props) {
     // 編集モードなら、既存の値を初期値にする
     const [kind, setKind] = useState<Kind>(r?.kind ?? 'combo')
     const [title, setTitle] = useState(r?.title ?? '')
-    const [contact, setContact] = useState<Contact>(r?.contact ?? 'normal')
+    // 当たり方は最低1つ。保存済みのデータが空でも(不正なデータ)通常ヒットから始める
+    const [contacts, setContacts] = useState<Contact[]>(r?.contacts?.length ? r.contacts : ['normal'])
+    // 当たり方の付け外し(最低1つは必要なので、最後の1つは外さない)
+    const toggleContact = (c: Contact) =>
+        setContacts(contacts.includes(c)
+            ? (contacts.length > 1 ? contacts.filter(x => x !== c) : contacts)
+            : [...contacts, c])
     const [position, setPosition] = useState<Position>(r?.position ?? 'center')
     const [driveCost, setDriveCost] = useState(r?.driveCost ?? 0)
     const [saCost, setSaCost] = useState(r?.saCost ?? 0)
@@ -224,7 +233,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
             title: title.trim() || autoTitle,
             notes,
             starterMoveId: childrenOf('')[0]?.moveId || undefined, // 先頭の手順
-            contact,
+            contacts: ALL_CONTACTS.filter(c => contacts.includes(c)), // 並びは選択肢の順にそろえる
             position,
             driveCost,
             saCost,
@@ -347,12 +356,26 @@ export default function RecipeForm({ editing, onDone }: Props) {
                 <select value={kind} onChange={e => setKind(e.target.value as Kind)} aria-label="種別">
                     {Object.entries(KIND_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
-                <select value={contact} onChange={e => setContact(e.target.value as Contact)} aria-label="当たり方">
-                    {Object.entries(CONTACT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
                 <select value={position} onChange={e => setPosition(e.target.value as Position)} aria-label="位置">
                     {Object.entries(POSITION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
+            </div>
+
+            {/* 当たり方: 複数選べる。最低1つは必要なので、最後の1つは外せない。
+                ボタンは見出しの右側の中だけで折り返し、2行目もボタンの位置にそろえる */}
+            <div role="group" aria-label="当たり方" style={{ display: 'flex', gap: 4, alignItems: 'baseline' }}>
+                <span style={{ fontSize: 12, opacity: 0.7, flexShrink: 0 }}>当たり方</span>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                    {ALL_CONTACTS.map(c => {
+                        const on = contacts.includes(c)
+                        return (
+                            <button key={c} onClick={() => toggleContact(c)} aria-pressed={on}
+                                disabled={on && contacts.length === 1} style={chipStyle(on)}>
+                                {CONTACT_LABEL[c]}
+                            </button>
+                        )
+                    })}
+                </div>
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

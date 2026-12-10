@@ -17,7 +17,7 @@ export interface Recipe {
     kind: Kind
     title: string
     starterMoveId?: string  // 始動技(Move の id)
-    contact: Contact        // 当たり方(v4 までは hitState という名前だった)
+    contacts: Contact[]     // 当たり方(複数可・最低1つ)。v4 までは hitState、v5 は contact(1つだけ)だった
     position: Position
     driveCost: number       // Dゲージ消費(本)
     saCost: number          // SAゲージ消費(本)
@@ -109,16 +109,24 @@ db.version(4).stores({}).upgrade(async tx => {
     await tx.table('steps').bulkPut(linearToTree(steps))
 })
 
-// 古い形のレシピ(当たり方が hitState という名前)を今の形にする。値はそのまま移す
-export type OldRecipe = Omit<Recipe, 'contact'> & { contact?: Contact; hitState?: Contact }
+// 古い形のレシピを今の形にする。当たり方の値はそのまま移す
+//   v4 まで: hitState(1つ) / v5: contact(1つ) → 今: contacts(配列)
+// 今の形のレシピに通しても変わらない。contacts が空なら(不正なデータ)通常ヒットにする
+export type OldRecipe = Omit<Recipe, 'contacts'> & { contacts?: Contact[]; contact?: Contact; hitState?: Contact }
 export const upgradeRecipe = (r: OldRecipe): Recipe => {
-    const { hitState, ...rest } = r
-    return { ...rest, contact: rest.contact ?? hitState ?? 'normal' }
+    const { hitState, contact, ...rest } = r
+    return { ...rest, contacts: rest.contacts?.length ? rest.contacts : [contact ?? hitState ?? 'normal'] }
 }
 
-// v5: レシピの hitState を contact(当たり方)に名前を変える(ガードも入るため)。値はそのまま移す
+// v5: レシピの hitState を contact(当たり方)に名前を変える(ガードも入るため)。
+// 値の移し替えは v6 でまとめて行う(v4 の端末は v5 → v6 の順に進む)
 db.version(5).stores({
     recipes: 'id, characterId, kind, starterMoveId, contact, position, createdAt',
+})
+
+// v6: 当たり方を複数選べるように contact(1つ)を contacts(配列)にする。値はそのまま移す
+db.version(6).stores({
+    recipes: 'id, characterId, kind, starterMoveId, *contacts, position, createdAt',
 }).upgrade(async tx => {
     const recipes = (await tx.table('recipes').toArray()) as OldRecipe[]
     await tx.table('recipes').bulkPut(recipes.map(upgradeRecipe))
