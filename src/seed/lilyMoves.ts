@@ -1,10 +1,10 @@
-import type { Move } from '../db'
+import { buildSeed, type SeedMove } from './buildSeed'
+export type { SeedMove }
 
 // リリーの通常技(公式フレームデータより)
 // 出典: https://www.streetfighter.com/6/ja-jp/character/lily/frame (2026-12-05 取得)
 // - active は持続フレーム数(例: 5-7F → 3)
 // - onHit がダウン(D)の技、ジャンプ攻撃の硬直・硬直差は数値がないため省略
-export type SeedMove = Omit<Move, 'id' | 'characterId' | 'createdAt' | 'updatedAt'>
 
 export const LILY_NORMALS: SeedMove[] = [
   // 立ち
@@ -202,15 +202,15 @@ export const LILY_CANCEL: Record<string, string> = {
 }
 
 // 取り込み用: 公式ページの並び順。分類(category)・キャンセル欄(cancel)・公式の備考(officialNotes)を付ける
-export const LILY_SEED: SeedMove[] = [
-  ...LILY_NORMALS.map(m => ({ ...m, category: 'normal' as const })),
-  ...LILY_UNIQUE.map(m => ({ ...m, category: 'unique' as const })),
-  ...LILY_SPECIALS.map(m => ({ ...m, category: 'special' as const })),
-  ...LILY_SUPERS.map(m => ({ ...m, category: 'super' as const })),
-  ...LILY_THROWS.map(m => ({ ...m, category: 'throw' as const })),
-  ...LILY_SYSTEM.map(m => ({ ...m, category: 'system' as const })),
-].map(m => ({
-  ...m,
-  cancel: LILY_CANCEL[m.notation],
-  officialNotes: LILY_NOTES[m.notation]?.join('\n'),
-}))
+export const LILY_SEED: SeedMove[] = buildSeed(
+  {
+    normal: LILY_NORMALS,
+    unique: LILY_UNIQUE,
+    special: LILY_SPECIALS,
+    super: LILY_SUPERS,
+    throw: LILY_THROWS,
+    system: LILY_SYSTEM,
+  },
+  LILY_CANCEL,
+  LILY_NOTES,
+)

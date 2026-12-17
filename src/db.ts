@@ -133,11 +133,10 @@ db.version(6).stores({
 })
 
 export const newId = () => crypto.randomUUID()
-export const CHARACTER_ID = 'lily'
 
-// 技マスタを公式の順番(表示順)で取得。表示順なしの技は後ろに登録順
-export const getMoves = async () => {
-  const list = await db.moves.where('characterId').equals(CHARACTER_ID).toArray()
+// 技マスタを指定キャラの公式の順番(表示順)で取得。表示順なしの技は後ろに登録順
+export const getMoves = async (characterId: string) => {
+  const list = await db.moves.where('characterId').equals(characterId).toArray()
   return list.sort(
     (a, b) => (a.sortOrder ?? Infinity) - (b.sortOrder ?? Infinity) || a.createdAt - b.createdAt,
   )

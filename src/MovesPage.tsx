@@ -1,9 +1,8 @@
 import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId, CHARACTER_ID, getMoves, type Move, type MoveCategory } from './db'
+import { db, newId, getMoves, type Move, type MoveCategory } from './db'
 import { CATEGORY_LABEL } from './labels'
-
-import { LILY_SEED } from './seed/lilyMoves'
+import { getCharacter, type CharacterId } from './characters'
 
 // 入力欄の値(入力中は文字列で持つ)
 const emptyForm = {
@@ -57,10 +56,11 @@ const frameText = (m: Move) =>
         .filter(Boolean)
         .join(' / ') || 'フレーム未入力'
 
-export default function MovesPage() {
+export default function MovesPage({ characterId }: { characterId: CharacterId }) {
+    const char = getCharacter(characterId)
     const [form, setForm] = useState<Form>(emptyForm)
     const [editingId, setEditingId] = useState<string | null>(null) // null なら新規追加
-    const moves = useLiveQuery(getMoves)
+    const moves = useLiveQuery(() => getMoves(characterId), [characterId])
     const editing = moves?.find(m => m.id === editingId) // 編集中の技(公式の備考の表示用)
 
     const set = (key: keyof Form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -106,7 +106,7 @@ export default function MovesPage() {
         if (editingId) {
             await db.moves.update(editingId, fields)
         } else {
-            await db.moves.add({ ...fields, id: newId(), characterId: CHARACTER_ID, createdAt: now })
+            await db.moves.add({ ...fields, id: newId(), characterId, createdAt: now })
         }
         cancelEdit()
     }
@@ -117,14 +117,14 @@ export default function MovesPage() {
     }
 
     const importOfficial = async () => {
-        const existing = await db.moves.where('characterId').equals(CHARACTER_ID).toArray()
+        const existing = await db.moves.where('characterId').equals(characterId).toArray()
         const byNotation = new Map(existing.map(m => [m.notation, m]))
         const now = Date.now()
         let added = 0
         let updated = 0
 
         await db.transaction('rw', db.moves, async () => {
-            for (const [i, m] of LILY_SEED.entries()) {
+            for (const [i, m] of char.seed.entries()) {
                 const found = byNotation.get(m.notation)
                 if (found) {
                     // すでにある技は、表示順・分類・キャンセル欄・公式の備考のうち、
@@ -148,7 +148,7 @@ export default function MovesPage() {
                         ...m,
                         sortOrder: i + 1,
                         id: newId(),
-                        characterId: CHARACTER_ID,
+                        characterId,
                         createdAt: now,
                         updatedAt: now,
                     })
@@ -193,7 +193,7 @@ export default function MovesPage() {
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                 <button onClick={save}>{editingId ? '更新' : '追加'}</button>
                 {editingId && <button onClick={cancelEdit}>キャンセル</button>}
-                {!editingId && <button onClick={importOfficial}>公式データを取り込む</button>}
+                {!editingId && <button onClick={importOfficial}>{char.name}の公式データを取り込む</button>}
             </div>
 
             <div style={{ fontSize: 13, opacity: 0.8, marginTop: 16 }}>全{moves?.length ?? 0}技</div>

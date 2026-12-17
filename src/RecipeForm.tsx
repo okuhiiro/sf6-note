@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-    db, newId, CHARACTER_ID, getMoves,
+    db, newId, getMoves,
     type Kind, type Contact, type Position, type Recipe, type Step,
 } from './db'
+import type { CharacterId } from './characters'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL } from './labels'
 import { buildTree, moveIdsOf, routeText, stepNotation, toSegments } from './stepTree'
 import MovePicker from './MovePicker'
@@ -42,12 +43,13 @@ const altChipStyle = {
 }
 
 type Props = {
+    characterId: CharacterId
     editing?: { recipe: Recipe; steps: Step[]; tagIds: string[] } // 渡されたら編集モード
     onDone?: () => void                          // 編集モードで、更新・キャンセルのときに呼ぶ
 }
 
-export default function RecipeForm({ editing, onDone }: Props) {
-    const moves = useLiveQuery(getMoves)
+export default function RecipeForm({ characterId, editing, onDone }: Props) {
+    const moves = useLiveQuery(() => getMoves(characterId), [characterId])
 
     // 技選びのパネルを開いている手順の key と、OR の技を選んでいるか(null なら閉じている)
     const [picking, setPicking] = useState<{ key: string; alt: boolean } | null>(null)
@@ -251,7 +253,7 @@ export default function RecipeForm({ editing, onDone }: Props) {
                 await db.recipes.add({
                     ...fields,
                     id: recipeId,
-                    characterId: CHARACTER_ID,
+                    characterId,
                     isFavorite: false,
                     inUse: false,
                     mastery: 0,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMoves, type Mastery, type Recipe, type Step, type Tag } from './db'
+import type { CharacterId } from './characters'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
@@ -12,21 +13,22 @@ const changeMastery = async (r: Recipe, mastery: Mastery) => {
     await db.recipes.update(r.id, { mastery, updatedAt: Date.now() })
 }
 
-export default function RecipesPage() {
+export default function RecipesPage({ characterId }: { characterId: CharacterId }) {
     // 編集中のレシピの id(null なら新規登録モード)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [filter, setFilter] = useState<Filter>(emptyFilter)
     const [formOpen, setFormOpen] = useState(false)     // 新規登録のフォームを開いているか
     const [filterOpen, setFilterOpen] = useState(false) // 絞り込みの欄を開いているか
-    const moves = useLiveQuery(getMoves)
+    const moves = useLiveQuery(() => getMoves(characterId), [characterId])
 
     const rows = useLiveQuery(async () => {
-        const [recipes, steps, recipeTags, tags] = await Promise.all([
-            db.recipes.orderBy('createdAt').reverse().toArray(),
+        const [rawRecipes, steps, recipeTags, tags] = await Promise.all([
+            db.recipes.where('characterId').equals(characterId).toArray(),
             db.steps.toArray(),
             db.recipeTags.toArray(),
             db.tags.toArray(),
         ])
+        const recipes = rawRecipes.sort((a, b) => b.createdAt - a.createdAt)
         const tagById = new Map(tags.map(t => [t.id, t]))
 
         return recipes.map(r => {
@@ -124,11 +126,12 @@ export default function RecipesPage() {
             {editing ? (
                 <RecipeForm
                     key={editing.recipe.id}
+                    characterId={characterId}
                     editing={{ recipe: editing.recipe, steps: editing.steps, tagIds: editing.tags.map(t => t.id) }}
                     onDone={() => setEditingId(null)}
                 />
             ) : formOpen && (
-                <RecipeForm key="new" />
+                <RecipeForm key="new" characterId={characterId} />
             )}
 
             <div style={{ fontSize: 13, opacity: 0.8, marginTop: 8 }}>
