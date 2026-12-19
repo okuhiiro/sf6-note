@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-    db, newId, getMoves,
+    db, newId, getMoves, moveNotation,
     type Kind, type Contact, type Position, type Recipe, type Step,
 } from './db'
 import type { CharacterId } from './characters'
@@ -299,7 +299,7 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
                     aria-expanded={isPicking(s.key, false)}
                     style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {moveById.get(s.moveId)
-                        ? <><strong>{moveById.get(s.moveId)?.notation}</strong> {moveById.get(s.moveId)?.name}</>
+                        ? <><strong>{moveNotation(moveById.get(s.moveId)!)}</strong> {moveById.get(s.moveId)?.name}</>
                         : <span style={{ opacity: 0.6 }}>技を選ぶ ▼</span>}
                 </button>
                 {/* OR で使える技を足す(続きは共通)。技選びを開いている間は「－OR」になり、押すと閉じる */}
@@ -314,7 +314,7 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
                     {s.altMoveIds.map(id => (
                         <button key={id} onClick={() => updateStep(s.key, { altMoveIds: s.altMoveIds.filter(x => x !== id) })}
                             title={`${moveById.get(id)?.name ?? ''} を外す`} style={altChipStyle}>
-                            {moveById.get(id)?.notation ?? '?'} ×
+                            {moveById.has(id) ? moveNotation(moveById.get(id)!) : '?'} ×
                         </button>
                     ))}
                 </div>

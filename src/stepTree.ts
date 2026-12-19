@@ -1,4 +1,4 @@
-import type { Move, Step } from './db'
+import { moveNotation, type Move, type Step } from './db'
 import { groupBy } from './util'
 
 // 手順の木: 各手順と、その次に続く手順(2つ以上なら分岐)
@@ -51,10 +51,15 @@ export const routeText = (segments: Segment[], label: (s: Step) => string): stri
 export const moveIdsOf = (s: Pick<Step, 'moveId' | 'altMoveIds'>): string[] =>
     [s.moveId, ...(s.altMoveIds ?? [])].filter((id): id is string => !!id)
 
-// 手順の表記(例: 2LP、OR の技があれば 2LP/5LP)
+// 手順の表記(例: 2LP、OR の技があれば 2LP OR 5LP。通称があれば通称)
 export const stepNotation = (s: Step, moves: Map<string, Move>) => {
     const ids = moveIdsOf(s)
-    return ids.length > 0 ? ids.map(id => moves.get(id)?.notation ?? '?').join('/') : '?'
+    return ids.length > 0
+        ? ids.map(id => {
+            const m = moves.get(id)
+            return m ? moveNotation(m) : '?'
+        }).join(' OR ')
+        : '?'
 }
 
 // 分岐のない古い形式(order が 1, 2, 3…)の手順を、一本道の木に変換する

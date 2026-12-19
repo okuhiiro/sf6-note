@@ -36,6 +36,7 @@ export interface Move {
     id: string
     characterId: string
     name: string          // 技名(例: しゃがみ中P)
+    alias?: string        // 通称(簡略表示。例: 中足、大足)
     notation: string      // 表記(例: 2MP)
     category?: MoveCategory // 分類(通常技・必殺技など)。手順の技選びのタブに使う
     startup?: number      // 発生F
@@ -133,6 +134,9 @@ db.version(6).stores({
 })
 
 export const newId = () => crypto.randomUUID()
+
+// 表示用の表記(通称があれば通称、なければ表記)
+export const moveNotation = (m: Pick<Move, 'notation' | 'alias'>) => m.alias || m.notation
 
 // 技マスタを指定キャラの公式の順番(表示順)で取得。表示順なしの技は後ろに登録順
 export const getMoves = async (characterId: string) => {

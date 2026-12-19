@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Move, MoveCategory } from './db'
+import { moveNotation, type Move, type MoveCategory } from './db'
 import { CATEGORY_LABEL } from './labels'
 
 type Tab = MoveCategory | 'other'
@@ -46,7 +46,7 @@ export default function MovePicker({ moves, value, disabledIds = [], onSelect, o
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 4 }}>
                 {list.map(m => (
-                    <button key={m.id} onClick={() => onSelect(m.id)} title={`${m.notation} ${m.name}`}
+                    <button key={m.id} onClick={() => onSelect(m.id)} title={`${moveNotation(m)} ${m.name}`}
                         disabled={disabledIds.includes(m.id)}
                         style={{
                             minHeight: 44,
@@ -59,7 +59,7 @@ export default function MovePicker({ moves, value, disabledIds = [], onSelect, o
                             justifyContent: 'flex-start',
                             outline: m.id === value ? '2px solid currentColor' : undefined,
                         }}>
-                        <div style={{ fontWeight: 700, fontSize: 14, ...wrap }}>{m.notation}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, ...wrap }}>{moveNotation(m)}</div>
                         <div style={{ fontSize: 11, opacity: 0.7, lineHeight: 1.3, ...wrap }}>
                             {m.name}
                         </div>

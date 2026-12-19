@@ -1,4 +1,4 @@
-import type { Move, Tag } from './db'
+import { moveNotation, type Move, type Tag } from './db'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import type { Filter, ListKey } from './filter'
 
@@ -66,7 +66,7 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
         <div style={{ display: 'grid', gap: 6, margin: '0 0 12px' }}>
             {row('種別', 'kind', fromLabels(KIND_LABEL))}
             {starters.length > 0 && row('始動技', 'starterMoveId',
-                starters.map(m => ({ value: m.id, label: m.notation, title: m.name })))}
+                starters.map(m => ({ value: m.id, label: moveNotation(m), title: m.name })))}
             {row('当たり方', 'contact', fromLabels(CONTACT_LABEL))}
             {row('位置', 'position', fromLabels(POSITION_LABEL))}
             {row('習得度', 'mastery', fromLabels(MASTERY_LABEL))}

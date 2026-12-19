@@ -1,12 +1,12 @@
 import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId, getMoves, type Move, type MoveCategory } from './db'
+import { db, newId, getMoves, moveNotation, type Move, type MoveCategory } from './db'
 import { CATEGORY_LABEL } from './labels'
 import { getCharacter, type CharacterId } from './characters'
 
 // 入力欄の値(入力中は文字列で持つ)
 const emptyForm = {
-    notation: '', name: '', startup: '', active: '', recovery: '',
+    notation: '', name: '', alias: '', startup: '', active: '', recovery: '',
     onHit: '', onBlock: '', damage: '', cancel: '', notes: '',
     category: '' as MoveCategory | '',
 }
@@ -23,6 +23,7 @@ const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 const toForm = (m: Move): Form => ({
     notation: m.notation,
     name: m.name,
+    alias: m.alias ?? '',
     startup: toStr(m.startup),
     active: toStr(m.active),
     recovery: toStr(m.recovery),
@@ -67,8 +68,8 @@ export default function MovesPage({ characterId }: { characterId: CharacterId })
         setForm({ ...form, [key]: e.target.value })
 
     // 見出し付きの入力欄(値が入っていても何の欄か分かるように)
-    const field = (title: string, key: keyof Form, placeholder: string, numeric = false) => (
-        <label style={{ display: 'grid', gap: 2, fontSize: 12, minWidth: 0 }}>
+    const field = (title: string, key: keyof Form, placeholder: string, numeric = false, full = false) => (
+        <label style={{ display: 'grid', gap: 2, fontSize: 12, minWidth: 0, ...(full ? { gridColumn: '1 / -1' } : {}) }}>
             <span style={{ opacity: 0.7 }}>{title}</span>
             <input type={numeric ? 'number' : 'text'} value={form[key]} onChange={set(key)}
                 placeholder={placeholder} style={inputStyle} />
@@ -91,6 +92,7 @@ export default function MovesPage({ characterId }: { characterId: CharacterId })
         const now = Date.now()
         const fields = {
             name: form.name.trim(),
+            alias: form.alias.trim() || undefined,
             notation: form.notation.trim(),
             startup: toNum(form.startup),
             active: toNum(form.active),
@@ -165,7 +167,8 @@ export default function MovesPage({ characterId }: { characterId: CharacterId })
             {editingId && <strong style={{ display: 'block', marginBottom: 8 }}>編集中: {form.notation}</strong>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                 {field('表記', 'notation', '例: 2MP')}
-                {field('技名', 'name', '例: しゃがみ中P')}
+                {field('通称', 'alias', '例: 中足、大足')}
+                {field('技名', 'name', '例: しゃがみ中P', false, true)}
                 {field('発生F', 'startup', '', true)}
                 {field('ダメージ', 'damage', '', true)}
                 {field('持続F', 'active', '', true)}
@@ -205,9 +208,9 @@ export default function MovesPage({ characterId }: { characterId: CharacterId })
                         padding: '8px 12px',
                         opacity: m.id === editingId ? 0.5 : 1,
                     }}>
-                        {/* 1行目: 表記・技名・操作 */}
+                        {/* 1行目: 表記(通称があれば通称)・技名・操作 */}
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                            <strong style={{ whiteSpace: 'nowrap' }}>{m.notation}</strong>
+                            <strong style={{ whiteSpace: 'nowrap' }}>{moveNotation(m)}</strong>
                             <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>{m.name}</span>
                             <button onClick={() => startEdit(m)}>編集</button>
                             <button onClick={() => remove(m.id)}>削除</button>
