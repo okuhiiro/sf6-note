@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Step } from './db'
 import type { Segment } from './stepTree'
+import { BRANCH_INDENT, branchElbowStyle, branchVerticalStyle } from './branchLine'
 
 type Props = {
     segments: Segment[]
@@ -28,40 +29,42 @@ const separatorStyle = {
     fontWeight: 700,
 }
 
+const GAP = 4                  // 枝と枝の間の隙間
+
 // 手順を分岐つきで表示する。技は1つずつ枠で囲み、› で区切る
 //   [5LK] › [5LP]
-//     ├ [623HP]
-//     └ [236HP] › [j.PP] › [214214P]
+//     ├─ [623HP]
+//     └─ [236HP] › [j.PP] › [214214P]
 export default function RouteView({ segments, label }: Props) {
     const branching = segments.length > 1
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {segments.map((seg, i) => (
-                <div key={seg.steps[0].id}>
-                    {/* 分岐の印 + 技の並び。技は印の右側の中だけで折り返し、2行目も1行目の技にそろえる */}
-                    <div style={{ display: 'flex', alignItems: 'baseline' }}>
-                        {branching && (
-                            <span style={{ opacity: 0.6, marginRight: 8, fontFamily: 'var(--mono)' }}>
-                                {i === segments.length - 1 ? '└' : '├'}
-                            </span>
-                        )}
-                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: GAP }}>
+            {segments.map((seg, i) => {
+                const last = i === segments.length - 1
+                return (
+                    <div key={seg.steps[0].id} style={{ position: 'relative', paddingLeft: branching ? BRANCH_INDENT : 0 }}>
+                        {/* 縦線: 最後の枝以外は、この枝(続きの分岐も含む)の下端から次の枝まで通す */}
+                        {branching && !last && <span aria-hidden style={branchVerticalStyle(-GAP)} />}
+                        {/* 技の並び。技は線の右側の中だけで折り返し、2行目も1行目の技にそろえる */}
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
                             {seg.steps.map((s, idx) => (
-                                <span key={s.id} style={{ display: 'flex', alignItems: 'center' }}>
+                                <span key={s.id} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                    {/* 1つ目の技の左に、横線(最後の枝は上からの縦線とつないだ └ の形) */}
+                                    {branching && idx === 0 && <span aria-hidden style={branchElbowStyle(last)} />}
                                     <span style={stepStyle}>{label(s)}</span>
                                     {idx < seg.steps.length - 1 && <span style={separatorStyle}>›</span>}
                                 </span>
                             ))}
                         </div>
+                        {seg.branches.length > 0 && (
+                            <div style={{ paddingLeft: branching ? 12 : 24, marginTop: GAP }}>
+                                <RouteView segments={seg.branches} label={label} />
+                            </div>
+                        )}
                     </div>
-                    {seg.branches.length > 0 && (
-                        <div style={{ paddingLeft: branching ? 28 : 24, marginTop: 4 }}>
-                            <RouteView segments={seg.branches} label={label} />
-                        </div>
-                    )}
-                </div>
-            ))}
+                )
+            })}
         </div>
     )
 }
