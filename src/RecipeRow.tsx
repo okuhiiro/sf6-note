@@ -80,24 +80,24 @@ export default function RecipeRow({
                 </div>
             )}
 
-            {/* 3行目以降: 手順(短ければそのまま、長ければ要約 ⇔ 全体) */}
+            {/* 3行目以降: メモと手順(短ければそのまま、長ければ要約 ⇔ 全体) */}
+            {!foldable && r.notes && (
+                <div style={{ fontSize: 15, whiteSpace: 'pre-wrap', marginBottom: 4, opacity: 0.9 }}>{r.notes}</div>
+            )}
             {tree.length > 0 && !foldable && (
                 <div style={small}>
                     <RouteView segments={tree} label={label} />
                 </div>
-            )}
-            {!foldable && r.notes && (
-                <div style={{ ...small, whiteSpace: 'pre-wrap', marginTop: 4, opacity: 0.9 }}>{r.notes}</div>
             )}
 
             {tree.length > 0 && foldable && (
                 <div style={{ ...small, cursor: 'pointer' }} onClick={() => setOpen(!open)}>
                     {open ? (
                         <>
-                            <RouteView segments={tree} label={label} />
                             {r.notes && (
-                                <div style={{ whiteSpace: 'pre-wrap', marginTop: 4, opacity: 0.9 }}>{r.notes}</div>
+                                <div style={{ fontSize: 15, whiteSpace: 'pre-wrap', marginBottom: 4, opacity: 0.9 }}>{r.notes}</div>
                             )}
+                            <RouteView segments={tree} label={label} />
                             <button onClick={toggle} aria-expanded style={{ marginTop: 4 }}>▲ 閉じる</button>
                         </>
                     ) : (

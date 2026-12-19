@@ -54,14 +54,14 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
 
     const editing = rows?.find(x => x.recipe.id === editingId)
 
-    // 手順の表示(例: 2MP、OR の技があれば 2LP/5LP、メモ付きなら 2MP(目押し))
+    // 手順の表示(例: 2MP、OR の技があれば 2LP OR 5LP、メモ付きなら 2MP(目押し))
     const moveMap = new Map(moves?.map(m => [m.id, m]))
     const notationOf = (s: Step) => stepNotation(s, moveMap)
     const labelOf = (s: Step) => (
         <>
             <span style={{ fontWeight: 700 }}>{notationOf(s)}</span>
             {s.inputNote && (
-                <span style={{ fontSize: 10, opacity: 0.7, marginLeft: 4, fontWeight: 400 }}>
+                <span style={{ fontSize: 13, opacity: 0.7, marginLeft: 4, fontWeight: 400 }}>
                     ({s.inputNote})
                 </span>
             )}
