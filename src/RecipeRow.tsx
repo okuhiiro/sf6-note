@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Mastery, Recipe, Step } from './db'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import { countSteps, mainPath, type Segment } from './stepTree'
@@ -35,11 +35,8 @@ export default function RecipeRow({
     const mastery = r.mastery ?? 0
     const [open, setOpen] = useState(false)
 
-    // 手順の部分のどこを押しても開閉する(ボタンは二重に反応しないように止める)
-    const toggle = (e: MouseEvent) => {
-        e.stopPropagation()
-        setOpen(!open)
-    }
+    // 開閉はボタンだけで行う(手順の文字を選択したり、タップしたりしても開閉しない)
+    const toggle = () => setOpen(!open)
 
     const total = countSteps(tree)
     const foldable = total >= FOLD_STEPS
@@ -87,7 +84,7 @@ export default function RecipeRow({
             )}
 
             {tree.length > 0 && foldable && (
-                <div style={{ ...small, cursor: 'pointer' }} onClick={() => setOpen(!open)}>
+                <div style={small}>
                     {open ? (
                         <>
                             {r.notes && (
