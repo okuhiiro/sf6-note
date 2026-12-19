@@ -42,7 +42,7 @@ export default function RecipeRow({
     const foldable = total >= FOLD_STEPS
 
     // 要約: 最初の枝を先頭から順にたどる(1行に入らない分は表示側で ... にする)
-    const summary = mainPath(tree).map(notation).join(' › ')
+    const summary = mainPath(tree).map(notation).join(' → ')
 
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
