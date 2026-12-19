@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Step } from './db'
-import type { Segment } from './stepTree'
+import { isNoteOnly, type Segment } from './stepTree'
 import { BRANCH_INDENT, branchElbowStyle, branchVerticalStyle } from './branchLine'
 
 type Props = {
@@ -19,6 +19,13 @@ const stepStyle = {
     margin: '2px 0',
     fontFamily: 'var(--mono)',
     fontSize: 14,
+}
+
+// 技のない(メモだけの)手順の枠。技の枠と見分けるため、点線・背景なし・等幅でない文字にする
+const noteStepStyle = {
+    background: 'transparent',
+    border: '1px dashed var(--border)',
+    fontFamily: 'inherit',
 }
 
 // 技と技の間の区切り(›)
@@ -52,7 +59,7 @@ export default function RouteView({ segments, label }: Props) {
                                 <span key={s.id} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                                     {/* 1つ目の技の左に、横線(最後の枝は上からの縦線とつないだ └ の形) */}
                                     {branching && idx === 0 && <span aria-hidden style={branchElbowStyle(last)} />}
-                                    <span style={stepStyle}>{label(s)}</span>
+                                    <span style={isNoteOnly(s) ? { ...stepStyle, ...noteStepStyle } : stepStyle}>{label(s)}</span>
                                     {idx < seg.steps.length - 1 && <span style={separatorStyle}>›</span>}
                                 </span>
                             ))}

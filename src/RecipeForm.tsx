@@ -104,12 +104,12 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
     // ある手順の次に続く手順(2つ以上なら分岐)
     const childrenOf = (parentKey: string) => steps.filter(s => s.parentKey === parentKey)
 
-    // 技選びのパネルを開いていた手順が、技を選ばないままなら消す(続きの手順があれば残す)。
-    // keep の手順は消さない(同じ手順のパネルを開き直すときや、その手順に続きを足すとき)
+    // 技選びのパネルを開いていた手順が、技もメモもないままなら消す(続きの手順があれば残す。
+    // メモだけの手順は残す)。keep の手順は消さない(同じ手順のパネルを開き直すときや、その手順に続きを足すとき)
     const dropEmptyPicked = (list: DraftStep[], keep?: string) => {
         if (!picking || picking.key === keep) return list
         const cur = list.find(s => s.key === picking.key)
-        if (!cur || cur.moveId || list.some(s => s.parentKey === cur.key)) return list
+        if (!cur || cur.moveId || cur.inputNote.trim() || list.some(s => s.parentKey === cur.key)) return list
         return list.filter(s => s !== cur)
     }
 
@@ -132,8 +132,8 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
 
     const moveById = new Map(moves?.map(m => [m.id, m]))
 
-    // 技が未選択の手順があるか(あれば保存できない)
-    const missingMove = steps.some(s => !s.moveId)
+    // 技もメモもない手順があるか(あれば保存できない。メモだけの手順は OK)
+    const emptyStep = steps.some(s => !s.moveId && !s.inputNote.trim())
 
     const toggleTag = (id: string) =>
         setTagIds(tagIds.includes(id) ? tagIds.filter(x => x !== id) : [...tagIds, id])
@@ -224,7 +224,7 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
     }
 
     const save = async () => {
-        if (steps.length === 0 || missingMove) return
+        if (steps.length === 0 || emptyStep) return
         const moveMap = new Map(moves?.map(m => [m.id, m]))
         const now = Date.now()
         const recipeId = r?.id ?? newId()
@@ -322,7 +322,7 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
                     style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {mainMove
                         ? <><strong>{moveNotation(mainMove)}</strong> {mainMove.name}</>
-                        : <span style={{ opacity: 0.6 }}>技を選ぶ ▼</span>}
+                        : <span style={{ opacity: 0.6 }}>{s.inputNote.trim() ? '技なし(メモだけ) ▼' : '技を選ぶ ▼'}</span>}
                 </button>
                 {/* OR で使える技を足す(続きは共通)。技選びを開いている間は「－OR」になり、押すと閉じる */}
                 <button onClick={() => togglePicking(s.key, true)} aria-expanded={isPicking(s.key, true)}
@@ -356,7 +356,8 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             )}
             <div style={{ display: 'flex', gap: 4 }}>
                 <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
-                    placeholder="メモ(目押し等)" style={{ flex: 1, minWidth: 0 }} />
+                    placeholder={s.moveId ? 'メモ(目押し等)' : 'メモ(技を選ばず、メモだけの手順にもできます)'}
+                    style={{ flex: 1, minWidth: 0 }} />
                 {sibs.length > 1 && (
                     <>
                         <button onClick={() => moveBranch(s.key, -1)} disabled={branchIndex === 0}
@@ -476,10 +477,10 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
 
             <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={addToEnd}>手順を追加</button>
-                <button onClick={save} disabled={steps.length === 0 || missingMove}>{r ? '更新' : '保存'}</button>
+                <button onClick={save} disabled={steps.length === 0 || emptyStep}>{r ? '更新' : '保存'}</button>
                 {r && <button onClick={onDone}>キャンセル</button>}
             </div>
-            {missingMove && <span style={{ fontSize: 12, opacity: 0.7 }}>技が未選択の手順があります。選ぶと保存できます</span>}
+            {emptyStep && <span style={{ fontSize: 12, opacity: 0.7 }}>技もメモもない手順があります。どちらかを入れると保存できます</span>}
         </div>
     )
 }

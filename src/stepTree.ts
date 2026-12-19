@@ -51,15 +51,18 @@ export const routeText = (segments: Segment[], label: (s: Step) => string): stri
 export const moveIdsOf = (s: Pick<Step, 'moveId' | 'altMoveIds'>): string[] =>
     [s.moveId, ...(s.altMoveIds ?? [])].filter((id): id is string => !!id)
 
-// 手順の表記(例: 2LP、OR の技があれば 2LP OR 5LP。通称があれば通称)
+// 技のない(メモだけの)手順か
+export const isNoteOnly = (s: Pick<Step, 'moveId' | 'altMoveIds'>) => moveIdsOf(s).length === 0
+
+// 手順の表記(例: 2LP、OR の技があれば 2LP OR 5LP。通称があれば通称)。
+// メモだけの手順は、メモの文字(要約や自動タイトルに使う)
 export const stepNotation = (s: Step, moves: Map<string, Move>) => {
     const ids = moveIdsOf(s)
-    return ids.length > 0
-        ? ids.map(id => {
-            const m = moves.get(id)
-            return m ? moveNotation(m) : '?'
-        }).join(' OR ')
-        : '?'
+    if (ids.length === 0) return s.inputNote.trim() || '?'
+    return ids.map(id => {
+        const m = moves.get(id)
+        return m ? moveNotation(m) : '?'
+    }).join(' OR ')
 }
 
 // 分岐のない古い形式(order が 1, 2, 3…)の手順を、一本道の木に変換する

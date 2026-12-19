@@ -5,7 +5,7 @@ import type { CharacterId } from './characters'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
-import { buildTree, moveIdsOf, stepNotation, toSegments } from './stepTree'
+import { buildTree, isNoteOnly, moveIdsOf, stepNotation, toSegments } from './stepTree'
 import RecipeRow from './RecipeRow'
 
 // 習得度の切り替え。端末間のマージで新しいほうが残るように更新日時も変える
@@ -86,10 +86,13 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
 
     const editing = rows?.find(x => x.recipe.id === editingId)
 
-    // 手順の表示(例: 2MP、OR の技があれば 2LP OR 5LP、メモ付きなら 2MP(目押し))
+    // 手順の表示(例: 2MP、OR の技があれば 2LP OR 5LP、メモ付きなら 2MP(目押し))。
+    // 技のない手順は、メモの文字だけを標準の太さで出す(技の表記は太字なので見分けられる)
     const moveMap = new Map(moves?.map(m => [m.id, m]))
     const notationOf = (s: Step) => stepNotation(s, moveMap)
-    const labelOf = (s: Step) => (
+    const labelOf = (s: Step) => isNoteOnly(s) ? (
+        <span style={{ fontSize: 13, opacity: 0.9, fontWeight: 400, whiteSpace: 'pre-wrap' }}>{notationOf(s)}</span>
+    ) : (
         <>
             <span style={{ fontWeight: 700 }}>{notationOf(s)}</span>
             {s.inputNote && (
