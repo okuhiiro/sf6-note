@@ -2,15 +2,12 @@ import type { Kind, Contact, Position, Recipe } from './db'
 
 // 絞り込み条件
 //   一覧の項目(種別・始動技など): 選んだもののどれかに当てはまれば OK(OR)。空なら指定なし
-//   ゲージ: '◯本以下' の ◯。'' なら指定なし
 //   項目どうしは、すべてに当てはまるものだけ残す(AND)
 export type Filter = {
     kind: Kind[]
     starterMoveId: string[]
     contact: Contact[]
     position: Position[]
-    maxDrive: string
-    maxSa: string
     mastery: string[] // '0'〜'3'
     tag: string[]     // タグの id
 }
@@ -23,8 +20,6 @@ export const emptyFilter: Filter = {
     starterMoveId: [],
     contact: [],
     position: [],
-    maxDrive: '',
-    maxSa: '',
     mastery: [],
     tag: [],
 }
@@ -40,8 +35,6 @@ export const matchesFilter = (r: Recipe, f: Filter, { tagIds, starterIds }: { ta
     (f.starterMoveId.length === 0 || f.starterMoveId.some(id => starterIds.includes(id))) &&
     (f.contact.length === 0 || f.contact.some(c => r.contacts.includes(c))) && // レシピの当たり方のどれかが合えば OK
     anyOf(f.position, r.position) &&
-    (f.maxDrive === '' || r.driveCost <= Number(f.maxDrive)) &&
-    (f.maxSa === '' || r.saCost <= Number(f.maxSa)) &&
     anyOf(f.mastery, String(r.mastery ?? 0)) &&
     (f.tag.length === 0 || f.tag.some(t => tagIds.includes(t)))
 

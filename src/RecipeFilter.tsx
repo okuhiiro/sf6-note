@@ -71,23 +71,6 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
             {row('位置', 'position', fromLabels(POSITION_LABEL))}
             {row('習得度', 'mastery', fromLabels(MASTERY_LABEL))}
             {tags.length > 0 && row('タグ', 'tag', tags.map(t => ({ value: t.id, label: `#${t.name}` })))}
-
-            {/* ゲージは「◯本以下」のしきい値なので1つだけ選ぶ */}
-            <div style={rowStyle}>
-                <span style={labelStyle}>ゲージ</span>
-                <div style={chipsStyle}>
-                    <select value={filter.maxDrive} onChange={e => onChange({ ...filter, maxDrive: e.target.value })}
-                        aria-label="Dゲージ" style={filter.maxDrive !== '' ? activeStyle : undefined}>
-                        <option value="">Dゲージ: 指定なし</option>
-                        {[0, 1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>Dゲージ: {n}本以下</option>)}
-                    </select>
-                    <select value={filter.maxSa} onChange={e => onChange({ ...filter, maxSa: e.target.value })}
-                        aria-label="SA" style={filter.maxSa !== '' ? activeStyle : undefined}>
-                        <option value="">SA: 指定なし</option>
-                        {[0, 1, 2, 3].map(n => <option key={n} value={n}>SA: {n}本以下</option>)}
-                    </select>
-                </div>
-            </div>
         </div>
     )
 }
