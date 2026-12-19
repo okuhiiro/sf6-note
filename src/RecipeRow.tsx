@@ -1,7 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import type { Mastery, Recipe, Step } from './db'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
-import { countSteps, hasBranch, mainPath, type Segment } from './stepTree'
+import { countSteps, mainPath, type Segment } from './stepTree'
 import RouteView from './RouteView'
 
 type Props = {
@@ -20,7 +20,6 @@ type Props = {
 const FOLD_STEPS = 8
 
 const small = { fontSize: 13 }
-const quiet = { opacity: 0.6 }
 
 // 習得度ごとの色(半透明なのでダークモードでも見える)
 const MASTERY_COLOR: Record<Mastery, string> = {
@@ -43,13 +42,10 @@ export default function RecipeRow({
     }
 
     const total = countSteps(tree)
-    const branched = hasBranch(tree)
     const foldable = total >= FOLD_STEPS
 
-    // 要約: 最初の枝をたどって「始動 › … › 締め」
-    const path = mainPath(tree).map(notation)
-    const summary = (path.length <= 3 ? path : [path[0], '…', path[path.length - 1]]).join(' › ')
-    const info = [`${total}手`, branched && '分岐あり', r.notes && 'メモあり'].filter(Boolean).join('・')
+    // 要約: 最初の枝を先頭から順にたどる(1行に入らない分は表示側で ... にする)
+    const summary = mainPath(tree).map(notation).join(' › ')
 
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
@@ -101,9 +97,11 @@ export default function RecipeRow({
                             <button onClick={toggle} aria-expanded style={{ marginTop: 4 }}>▲ 閉じる</button>
                         </>
                     ) : (
-                        <div>
-                            {summary} <span style={quiet}>({info})</span>
-                            <button onClick={toggle} aria-expanded={false} style={{ marginLeft: 8 }}>▼ 全体</button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {summary}
+                            </span>
+                            <button onClick={toggle} aria-expanded={false} style={{ flexShrink: 0 }}>▼ 全体</button>
                         </div>
                     )}
                 </div>
