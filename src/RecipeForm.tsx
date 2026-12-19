@@ -175,18 +175,6 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
         await deleteTags(unusedTagIds)
     }
 
-    // 一番下の「手順を追加」: 最初の枝をたどった末尾に足す。
-    // 技を選ばないままの手順は先に消してから末尾を探す(空の手順の後ろに足さない)
-    const addToEnd = () => {
-        const base = dropEmptyPicked(steps)
-        const firstChild = (key: string) => base.find(s => s.parentKey === key)
-        let parentKey = ''
-        for (let first = firstChild(parentKey); first; first = firstChild(parentKey)) {
-            parentKey = first.key
-        }
-        addNext(parentKey, base)
-    }
-
     const updateStep = (key: string, patch: Partial<DraftStep>) =>
         setSteps(steps.map(s => (s.key === key ? { ...s, ...patch } : s)))
 
@@ -204,6 +192,22 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
         next[i] = other
         next[j] = cur
         setSteps(next)
+    }
+
+    // 一本道の手順を入れ替える(dir: -1 で前の手順と、1 で次の手順と)。
+    // 木の形は変えず、技・OR の技・メモを交換する。次の手順は、続きが1つだけのときだけ(分岐の手前では入れ替えない)。
+    // 開いている技選びは、空の手順を消してから閉じる(中身が入れ替わるので)
+    const moveStep = (key: string, dir: -1 | 1) => {
+        const base = dropEmptyPicked(steps)
+        const cur = base.find(s => s.key === key)
+        if (!cur) return
+        const next = dir === -1
+            ? base.find(s => s.key === cur.parentKey)
+            : (kids => (kids.length === 1 ? kids[0] : undefined))(base.filter(s => s.parentKey === cur.key))
+        if (!next) return
+        const content = (s: DraftStep) => ({ moveId: s.moveId, altMoveIds: s.altMoveIds, inputNote: s.inputNote })
+        setSteps(base.map(s => (s === cur ? { ...s, ...content(next) } : s === next ? { ...s, ...content(cur) } : s)))
+        setPicking(null)
     }
 
     // 手順と、その後に続く手順をまとめて消す
@@ -309,9 +313,15 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
     // branch は、分岐した枝の先頭のときだけ指定する(mid: 次の枝がある、last: 最後の枝)。1行目の左に線を付ける
     const row = (s: DraftStep, branch?: 'mid' | 'last') => {
         const mainMove = moveById.get(s.moveId)
-        // 分岐の先頭(同じ手順の次に複数の枝がある)なら、枝の並べ替えボタンを出す
+        // ▲▼ は全部の行に出す。分岐の先頭(同じ手順の次に複数の枝がある)なら枝ごと、そうでなければ前後の手順と入れ替える
         const sibs = childrenOf(s.parentKey)
         const branchIndex = sibs.indexOf(s)
+        const isBranchHead = sibs.length > 1
+        const canUp = isBranchHead ? branchIndex > 0 : !!s.parentKey
+        const canDown = isBranchHead ? branchIndex < sibs.length - 1 : childrenOf(s.key).length === 1
+        const unit = isBranchHead ? '枝' : '手順'
+        const note = isBranchHead ? '(続きの手順もいっしょに動く)' : '(前後の手順と技・メモを入れ替える)'
+        const move = isBranchHead ? moveBranch : moveStep
         return (
         <div key={s.key} style={{ ...oneColumn, gap: 4, marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center', position: 'relative' }}>
@@ -358,14 +368,10 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
                 <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
                     placeholder={s.moveId ? 'メモ(目押し等)' : 'メモ(技を選ばず、メモだけの手順にもできます)'}
                     style={{ flex: 1, minWidth: 0 }} />
-                {sibs.length > 1 && (
-                    <>
-                        <button onClick={() => moveBranch(s.key, -1)} disabled={branchIndex === 0}
-                            aria-label="この枝を上へ" title="この枝を上へ(続きの手順もいっしょに動く)">▲</button>
-                        <button onClick={() => moveBranch(s.key, 1)} disabled={branchIndex === sibs.length - 1}
-                            aria-label="この枝を下へ" title="この枝を下へ(続きの手順もいっしょに動く)">▼</button>
-                    </>
-                )}
+                <button onClick={() => move(s.key, -1)} disabled={!canUp}
+                    aria-label={`この${unit}を上へ`} title={`この${unit}を上へ${note}`}>▲</button>
+                <button onClick={() => move(s.key, 1)} disabled={!canDown}
+                    aria-label={`この${unit}を下へ`} title={`この${unit}を下へ${note}`}>▼</button>
                 <button onClick={() => addNext(s.key)} title="この手順の次に足す">＋続き</button>
                 <button onClick={() => addNext(s.parentKey)} title="ここから別の続きに分かれる手順を足す">＋分岐</button>
                 <button onClick={() => removeStep(s.key)} title="この手順と、その後の手順を消す">×</button>
@@ -476,7 +482,8 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             <div>{renderLevel('')}</div>
 
             <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={addToEnd}>手順を追加</button>
+                {/* 手順が1つもないときだけ。手順があれば、各行の「＋続き」で足す */}
+                {steps.length === 0 && <button onClick={() => addNext('')}>最初の手順を追加</button>}
                 <button onClick={save} disabled={steps.length === 0 || emptyStep}>{r ? '更新' : '保存'}</button>
                 {r && <button onClick={onDone}>キャンセル</button>}
             </div>
