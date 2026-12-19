@@ -13,10 +13,42 @@ const changeMastery = async (r: Recipe, mastery: Mastery) => {
     await db.recipes.update(r.id, { mastery, updatedAt: Date.now() })
 }
 
+// 一覧の並び順。rows は作成日時の新しい順で渡ってくる
+//   newest: そのまま(新しい順)
+//   starter: 始動技(先頭の手順の技)の、技マスタの順。同じ始動技の中は新しい順
+type SortBy = 'newest' | 'starter'
+const SORT_LABEL: Record<SortBy, string> = { newest: '新しい順', starter: '始動技順' }
+
+// 並び順は端末に覚えておく(未保存や不明な値なら新しい順)
+const SORT_STORAGE_KEY = 'sf6-combo-recipe-sort'
+const isSortBy = (v: unknown): v is SortBy => typeof v === 'string' && v in SORT_LABEL
+
+const loadSortBy = (): SortBy => {
+    try {
+        const saved = localStorage.getItem(SORT_STORAGE_KEY)
+        return isSortBy(saved) ? saved : 'newest'
+    } catch {
+        return 'newest'
+    }
+}
+
+const saveSortBy = (sortBy: SortBy) => {
+    try {
+        localStorage.setItem(SORT_STORAGE_KEY, sortBy)
+    } catch {
+        // プライベートモードなどで保存できなくても動作は続ける
+    }
+}
+
 export default function RecipesPage({ characterId }: { characterId: CharacterId }) {
     // 編集中のレシピの id(null なら新規登録モード)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [filter, setFilter] = useState<Filter>(emptyFilter)
+    const [sortBy, setSortBy] = useState<SortBy>(loadSortBy)
+    const changeSortBy = (v: SortBy) => {
+        setSortBy(v)
+        saveSortBy(v)
+    }
     const [formOpen, setFormOpen] = useState(false)     // 新規登録のフォームを開いているか
     const [filterOpen, setFilterOpen] = useState(false) // 絞り込みの欄を開いているか
     const moves = useLiveQuery(() => getMoves(characterId), [characterId])
@@ -77,8 +109,16 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
         .sort((a, b) => a.name.localeCompare(b.name, 'ja'))
 
     // 条件に合うレシピだけ
-    const visible = rows?.filter(x =>
+    const filtered = rows?.filter(x =>
         matchesFilter(x.recipe, filter, { tagIds: x.tags.map(t => t.id), starterIds: x.starterIds })) ?? []
+
+    // 始動技順: 技マスタでの位置で比べる(OR の技ではなく、先頭の技を使う)。
+    // 技が見つからないレシピは最後。sort は安定なので、同じ始動技の中は新しい順のまま
+    const moveOrder = new Map(moves?.map((m, i) => [m.id, i]))
+    const starterRank = (starterIds: string[]) => moveOrder.get(starterIds[0]) ?? Number.MAX_SAFE_INTEGER
+    const visible = sortBy === 'starter'
+        ? [...filtered].sort((a, b) => starterRank(a.starterIds) - starterRank(b.starterIds))
+        : filtered
 
     const startEdit = (id: string) => {
         setEditingId(id)
@@ -134,8 +174,13 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                 <RecipeForm key="new" characterId={characterId} />
             )}
 
-            <div style={{ fontSize: 13, opacity: 0.8, marginTop: 8 }}>
-                {isFiltering(filter) ? `${visible.length}件 / 全${rows?.length ?? 0}件` : `全${rows?.length ?? 0}件`}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13, marginTop: 8 }}>
+                <span style={{ opacity: 0.8 }}>
+                    {isFiltering(filter) ? `${visible.length}件 / 全${rows?.length ?? 0}件` : `全${rows?.length ?? 0}件`}
+                </span>
+                <select value={sortBy} onChange={e => changeSortBy(e.target.value as SortBy)} aria-label="並び順">
+                    {Object.entries(SORT_LABEL).map(([v, l]) => <option key={v} value={v}>並び順: {l}</option>)}
+                </select>
             </div>
 
             <ul style={{ paddingLeft: 0, listStyle: 'none' }}>
