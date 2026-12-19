@@ -68,8 +68,6 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             ? (contacts.length > 1 ? contacts.filter(x => x !== c) : contacts)
             : [...contacts, c])
     const [position, setPosition] = useState<Position>(r?.position ?? 'center')
-    const [driveCost, setDriveCost] = useState(r?.driveCost ?? 0)
-    const [saCost, setSaCost] = useState(r?.saCost ?? 0)
     const [damage, setDamage] = useState(r?.damage?.toString() ?? '')
     const [notes, setNotes] = useState(r?.notes ?? '')
 
@@ -258,8 +256,6 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             starterMoveId: childrenOf('')[0]?.moveId || undefined, // 先頭の手順
             contacts: ALL_CONTACTS.filter(c => contacts.includes(c)), // 並びは選択肢の順にそろえる
             position,
-            driveCost,
-            saCost,
             damage: damage.trim() === '' ? undefined : Number(damage),
             updatedAt: now,
         }
@@ -429,10 +425,6 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <label>Dゲージ <input type="number" min={0} max={6} value={driveCost}
-                    onChange={e => setDriveCost(Number(e.target.value))} style={{ width: 56 }} /></label>
-                <label>SA <input type="number" min={0} max={3} value={saCost}
-                    onChange={e => setSaCost(Number(e.target.value))} style={{ width: 56 }} /></label>
                 <label>ダメージ <input type="number" value={damage}
                     onChange={e => setDamage(e.target.value)} style={{ width: 80 }} /></label>
             </div>

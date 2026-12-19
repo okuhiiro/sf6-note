@@ -59,7 +59,7 @@ export default function RecipeRow({
             {/* 2行目: 状況・ダメージと操作ボタン */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, ...small }}>
                 <span style={{ flex: 1, minWidth: 0, opacity: 0.8 }}>
-                    {KIND_LABEL[r.kind]} / {r.contacts.map(c => CONTACT_LABEL[c]).join('・')} / {POSITION_LABEL[r.position]} / D{r.driveCost} SA{r.saCost}
+                    {KIND_LABEL[r.kind]} / {r.contacts.map(c => CONTACT_LABEL[c]).join('・')} / {POSITION_LABEL[r.position]}
                     {r.damage !== undefined && ` / ${r.damage}ダメ`}
                 </span>
                 <button onClick={onEdit}>編集</button>

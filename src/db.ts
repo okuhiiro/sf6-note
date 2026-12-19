@@ -19,8 +19,6 @@ export interface Recipe {
     starterMoveId?: string  // 始動技(Move の id)
     contacts: Contact[]     // 当たり方(複数可・最低1つ)。v4 までは hitState、v5 は contact(1つだけ)だった
     position: Position
-    driveCost: number       // Dゲージ消費(本)
-    saCost: number          // SAゲージ消費(本)
     damage?: number
     advantageAfter?: number // 締め後の有利F
     meaty?: number          // 重なりF(セットプレイ用)
