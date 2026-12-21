@@ -18,7 +18,7 @@ export default function App() {
   // main の width: 100% がないと、中身の最小幅まで広がってスマホで横にはみ出すことがある
   return (
     <main style={{ padding: 16, width: '100%', maxWidth: 640, margin: '0 auto', boxSizing: 'border-box' }}>
-      <h1>SF6 コンボノート</h1>
+      <h1>SF6 ノート</h1>
       <nav style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <button onClick={() => setPage('recipes')} disabled={page === 'recipes'}>レシピ</button>
         <button onClick={() => setPage('moves')} disabled={page === 'moves'}>技マスタ</button>

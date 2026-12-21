@@ -12,8 +12,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png}'],
       },
       manifest: {
-        name: 'SF6 コンボノート',
-        short_name: 'コンボノート',
+        name: 'SF6 ノート',
+        short_name: 'SF6 ノート',
         start_url: '/',
         display: 'standalone',
         theme_color: '#1e1e2e',
