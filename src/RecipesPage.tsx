@@ -20,7 +20,7 @@ type SortBy = 'newest' | 'starter'
 const SORT_LABEL: Record<SortBy, string> = { newest: '新しい順', starter: '始動技順' }
 
 // 並び順は端末に覚えておく(未保存や不明な値なら新しい順)
-const SORT_STORAGE_KEY = 'sf6-combo-recipe-sort'
+const SORT_STORAGE_KEY = 'sf6-note-recipe-sort'
 const isSortBy = (v: unknown): v is SortBy => typeof v === 'string' && v in SORT_LABEL
 
 const loadSortBy = (): SortBy => {

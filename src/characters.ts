@@ -17,7 +17,7 @@ export const CHARACTERS: Character[] = [
 
 export const DEFAULT_CHARACTER_ID: CharacterId = 'lily'
 
-const STORAGE_KEY = 'sf6-combo-character'
+const STORAGE_KEY = 'sf6-note-character'
 
 export const isCharacterId = (id: string | null): id is CharacterId =>
   CHARACTERS.some(c => c.id === id)

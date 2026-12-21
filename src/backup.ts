@@ -3,7 +3,9 @@ import { linearToTree } from './stepTree'
 import { groupBy } from './util'
 
 // ファイルの目印と形式のバージョン(データの形を変えたら上げる)
-const APP_ID = 'sf6-combo-note'
+const APP_ID = 'sf6-note'
+// アプリ名を変える前に書き出したファイルの目印。読み込みだけ受け付ける
+const LEGACY_APP_ID = 'sf6-combo-note'
 // 2: 手順の分岐(parentId)に対応 / 3: レシピの hitState を contact(当たり方)に改名 / 4: 当たり方を複数(contacts)に
 const FORMAT_VERSION = 4
 
@@ -60,7 +62,7 @@ export const exportBackup = async () => {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `combo-note-${today()}.json`
+    a.download = `sf6-note-${today()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
 
@@ -83,8 +85,8 @@ export const parseBackup = (text: string): BackupData => {
     } catch {
         throw new Error('JSON として読み込めませんでした')
     }
-    if (!isObject(json) || json.app !== APP_ID) {
-        throw new Error('コンボノートの書き出しファイルではありません')
+    if (!isObject(json) || (json.app !== APP_ID && json.app !== LEGACY_APP_ID)) {
+        throw new Error('SF6 ノートの書き出しファイルではありません')
     }
     if (typeof json.formatVersion !== 'number' || json.formatVersion > FORMAT_VERSION) {
         throw new Error('このアプリより新しい形式のファイルです。アプリを更新してください')
