@@ -74,6 +74,40 @@ export interface RecipeTag {
     tagId: string
 }
 
+// ---- データベース ----
+export const db = new Dexie('sf6-note') as Dexie & {
+    moves: EntityTable<Move, 'id'>
+    recipes: EntityTable<Recipe, 'id'>
+    steps: EntityTable<Step, 'id'>
+    tags: EntityTable<Tag, 'id'>
+    recipeTags: EntityTable<RecipeTag, 'id'>
+}
+
+// v1: 雛形(連番ID)
+db.version(1).stores({
+    recipes: '++id, kind, createdAt',
+})
+
+// v2: 連番IDのテーブルを削除
+db.version(2).stores({
+    recipes: null,
+})
+
+// v3: UUID で作り直し + テーブル追加
+db.version(3).stores({
+    recipes: 'id, characterId, kind, starterMoveId, hitState, position, createdAt',
+    moves: 'id, characterId, notation',
+    steps: 'id, recipeId, [recipeId+order]',
+    tags: 'id, &name',
+    recipeTags: 'id, recipeId, tagId, &[recipeId+tagId]',
+})
+
+// v4: 手順を分岐できる木構造に(parentId を追加)。既存の手順は一本道に変換
+db.version(4).stores({}).upgrade(async tx => {
+    const steps = (await tx.table('steps').toArray()) as Step[]
+    await tx.table('steps').bulkPut(linearToTree(steps))
+})
+
 // 古い形のレシピを今の形にする。当たり方の値はそのまま移す
 //   v4 まで: hitState(1つ) / v5: contact(1つ) → 今: contacts(配列)
 // 今の形のレシピに通しても変わらない。contacts が空なら(不正なデータ)通常ヒットにする
@@ -83,66 +117,19 @@ export const upgradeRecipe = (r: OldRecipe): Recipe => {
     return { ...rest, contacts: rest.contacts?.length ? rest.contacts : [contact ?? hitState ?? 'normal'] }
 }
 
-// ---- データベース ----
-export type AppDb = Dexie & {
-    moves: EntityTable<Move, 'id'>
-    recipes: EntityTable<Recipe, 'id'>
-    steps: EntityTable<Step, 'id'>
-    tags: EntityTable<Tag, 'id'>
-    recipeTags: EntityTable<RecipeTag, 'id'>
-}
+// v5: レシピの hitState を contact(当たり方)に名前を変える(ガードも入るため)。
+// 値の移し替えは v6 でまとめて行う(v4 の端末は v5 → v6 の順に進む)
+db.version(5).stores({
+    recipes: 'id, characterId, kind, starterMoveId, contact, position, createdAt',
+})
 
-export const DB_NAME = 'sf6-note'
-// アプリ名を変える前の DB の名前。中身は legacyMigration.ts で DB_NAME のほうへ移す
-export const LEGACY_DB_NAME = 'sf6-combo'
-
-// 同じ定義で、名前だけ違う DB を作る(旧名の DB も、同じ手順で今の形まで上げて読むため)
-export const defineDb = (name: string): AppDb => {
-    const d = new Dexie(name) as AppDb
-
-    // v1: 雛形(連番ID)
-    d.version(1).stores({
-        recipes: '++id, kind, createdAt',
-    })
-
-    // v2: 連番IDのテーブルを削除
-    d.version(2).stores({
-        recipes: null,
-    })
-
-    // v3: UUID で作り直し + テーブル追加
-    d.version(3).stores({
-        recipes: 'id, characterId, kind, starterMoveId, hitState, position, createdAt',
-        moves: 'id, characterId, notation',
-        steps: 'id, recipeId, [recipeId+order]',
-        tags: 'id, &name',
-        recipeTags: 'id, recipeId, tagId, &[recipeId+tagId]',
-    })
-
-    // v4: 手順を分岐できる木構造に(parentId を追加)。既存の手順は一本道に変換
-    d.version(4).stores({}).upgrade(async tx => {
-        const steps = (await tx.table('steps').toArray()) as Step[]
-        await tx.table('steps').bulkPut(linearToTree(steps))
-    })
-
-    // v5: レシピの hitState を contact(当たり方)に名前を変える(ガードも入るため)。
-    // 値の移し替えは v6 でまとめて行う(v4 の端末は v5 → v6 の順に進む)
-    d.version(5).stores({
-        recipes: 'id, characterId, kind, starterMoveId, contact, position, createdAt',
-    })
-
-    // v6: 当たり方を複数選べるように contact(1つ)を contacts(配列)にする。値はそのまま移す
-    d.version(6).stores({
-        recipes: 'id, characterId, kind, starterMoveId, *contacts, position, createdAt',
-    }).upgrade(async tx => {
-        const recipes = (await tx.table('recipes').toArray()) as OldRecipe[]
-        await tx.table('recipes').bulkPut(recipes.map(upgradeRecipe))
-    })
-
-    return d
-}
-
-export const db = defineDb(DB_NAME)
+// v6: 当たり方を複数選べるように contact(1つ)を contacts(配列)にする。値はそのまま移す
+db.version(6).stores({
+    recipes: 'id, characterId, kind, starterMoveId, *contacts, position, createdAt',
+}).upgrade(async tx => {
+    const recipes = (await tx.table('recipes').toArray()) as OldRecipe[]
+    await tx.table('recipes').bulkPut(recipes.map(upgradeRecipe))
+})
 
 export const newId = () => crypto.randomUUID()
 
