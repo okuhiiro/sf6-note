@@ -4,8 +4,9 @@ import type { CSSProperties } from 'react'
 // 一覧(RouteView)と編集フォーム(RecipeForm)で同じ見た目にそろえる
 
 export const BRANCH_INDENT = 20   // 分岐した枝の左の余白(線を引く場所)
-const LINE_X = 6                  // 縦線の左端の位置
-const LINE = '1px solid #8889'
+export const LINE_X = 6           // 縦線の左端の位置
+export const LINE_COLOR = '#8889'
+const LINE = `1px solid ${LINE_COLOR}`
 
 // 縦線: 枝の入れ物(position: relative)の上端から、下端(bottom だけ延ばせる)まで通す
 export const branchVerticalStyle = (bottom = 0): CSSProperties => ({
