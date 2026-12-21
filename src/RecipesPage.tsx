@@ -72,14 +72,15 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                 .map(rt => tagById.get(rt.tagId))
                 .filter((t): t is Tag => t !== undefined)
             const tree = toSegments(buildTree(mySteps))
-            const first = tree[0]?.steps[0] // 先頭の手順
+            // 始動技として使える技: 先頭の手順の技と、その OR の技。
+            // 先頭から別の枝に分かれているときは、どの枝の先頭の技も含める(並び替えには、1つ目の枝の技が先頭に来る)
+            const fromTree = [...new Set(tree.flatMap(seg => moveIdsOf(seg.steps[0])))]
             return {
                 recipe: r,
                 steps: mySteps,
                 tree,
                 tags: myTags,
-                // 始動技として使える技(先頭の手順の技と、その OR の技)
-                starterIds: first ? moveIdsOf(first) : r.starterMoveId ? [r.starterMoveId] : [],
+                starterIds: fromTree.length > 0 ? fromTree : r.starterMoveId ? [r.starterMoveId] : [],
             }
         })
     })

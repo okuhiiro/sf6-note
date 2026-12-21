@@ -29,7 +29,7 @@ const anyOf = <T,>(selected: T[], value: T) => selected.length === 0 || selected
 
 // レシピが条件に合うか
 //   tagIds: そのレシピに付いているタグ
-//   starterIds: 始動技として使える技(先頭の手順の技と、その OR の技)
+//   starterIds: 始動技として使える技(先頭の手順の技と、その OR の技。先頭から分かれた枝のぶんも含む)
 export const matchesFilter = (r: Recipe, f: Filter, { tagIds, starterIds }: { tagIds: string[]; starterIds: string[] }) =>
     anyOf(f.kind, r.kind) &&
     (f.starterMoveId.length === 0 || f.starterMoveId.some(id => starterIds.includes(id))) &&
