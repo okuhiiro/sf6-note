@@ -100,7 +100,8 @@ export const parseBackup = (text: string): BackupData => {
     // 形式1(分岐なし)のファイルは、手順を一本道の木に変換する
     if (json.formatVersion < 2) result.steps = linearToTree(result.steps)
     // レシピの当たり方を今の形(contacts)にそろえる。形式3までのファイルは hitState / contact から移し、
-    // 形式4でも contacts が空の不正なデータは通常ヒットにする(今の形のレシピは変わらない)
+    // 形式4でも contacts が空の不正なデータは通常ヒットにする(今の形のレシピは変わらない)。
+    // 使わなくなった driveCost / saCost も、ここで取り除く
     result.recipes = result.recipes.map(upgradeRecipe)
     return result
 }
