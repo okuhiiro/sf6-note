@@ -1,9 +1,12 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { clearAll, exportBackup, mergeBackup, parseBackup, replaceAll } from './backup'
+import { clearAll, exportBackup, mergeBackup, parseBackup, replaceAll, type MergeCounts } from './backup'
 
 type Mode = 'merge' | 'replace'
 
 const note = { fontSize: 13, opacity: 0.8, margin: '4px 0 8px' }
+
+// マージの結果の文(例: 追加1件・更新2件・手元が新しいため据え置き3件)
+const mergeText = (c: MergeCounts) => `追加${c.added}件・更新${c.updated}件・手元が新しいため据え置き${c.kept}件`
 
 export default function SettingsPage() {
     const fileRef = useRef<HTMLInputElement>(null)
@@ -12,7 +15,7 @@ export default function SettingsPage() {
 
     const onExport = async () => {
         const n = await exportBackup()
-        setMessage(`レシピ ${n.recipes}件、技 ${n.moves}件を書き出しました`)
+        setMessage(`レシピ ${n.recipes}件、立ち回り ${n.tactics}件、技 ${n.moves}件を書き出しました`)
     }
 
     // ボタンを押したら、隠してあるファイル選択を開く
@@ -28,12 +31,14 @@ export default function SettingsPage() {
 
         try {
             const data = parseBackup(await file.text())
-            const counts = `レシピ ${data.recipes.length}件、技 ${data.moves.length}件`
+            const counts =
+                `レシピ ${data.recipes.length}件、立ち回り ${data.tactics?.length ?? 0}件、技 ${data.moves.length}件`
 
             if (modeRef.current === 'replace') {
                 const ok = window.confirm(
                     `今のデータを全部消して、ファイルの内容(${counts})に置き換えます。\n` +
-                    '立ち回りはファイルに含まれないため、消えて戻せません。\n\nよろしいですか?',
+                    (data.tactics ? '' : 'このファイルには立ち回りが含まれないため、今の立ち回りは消えて戻せません。\n') +
+                    '\nよろしいですか?',
                 )
                 if (!ok) return
                 await replaceAll(data)
@@ -41,8 +46,8 @@ export default function SettingsPage() {
             } else {
                 const r = await mergeBackup(data)
                 setMessage(
-                    `取り込みました: レシピ 追加${r.added}件・更新${r.updated}件・` +
-                    `手元が新しいため据え置き${r.kept}件 / 技 追加${r.addedMoves}件`,
+                    `取り込みました: レシピ ${mergeText(r.recipes)} / 立ち回り ${mergeText(r.tactics)} / ` +
+                    `技 追加${r.addedMoves}件`,
                 )
             }
         } catch (err) {
@@ -64,7 +69,7 @@ export default function SettingsPage() {
         <section style={{ display: 'grid', gap: 24 }}>
             <div>
                 <h2 style={{ fontSize: 18, margin: 0 }}>書き出し</h2>
-                <p style={note}>技マスタ・レシピ・手順・タグをまとめて JSON ファイルに保存します。</p>
+                <p style={note}>技マスタ・レシピ・手順・タグ・立ち回りをまとめて JSON ファイルに保存します。</p>
                 <button onClick={onExport}>JSON を書き出す</button>
             </div>
 

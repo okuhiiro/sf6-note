@@ -1,4 +1,4 @@
-import { db, upgradeRecipe, type Move, type Recipe, type Step, type Tag, type RecipeTag } from './db'
+import { db, upgradeRecipe, type Move, type Recipe, type Step, type Tag, type RecipeTag, type Tactic } from './db'
 import { linearToTree } from './stepTree'
 import { groupBy } from './util'
 
@@ -7,7 +7,8 @@ const APP_ID = 'sf6-note'
 // アプリ名を変える前に書き出したファイルの目印。読み込みだけ受け付ける
 const LEGACY_APP_ID = 'sf6-combo-note'
 // 2: 手順の分岐(parentId)に対応 / 3: レシピの hitState を contact(当たり方)に改名 / 4: 当たり方を複数(contacts)に
-const FORMAT_VERSION = 4
+// 5: 立ち回り(tactics)を追加
+const FORMAT_VERSION = 5
 
 export type BackupData = {
     moves: Move[]
@@ -15,6 +16,7 @@ export type BackupData = {
     steps: Step[]
     tags: Tag[]
     recipeTags: RecipeTag[]
+    tactics?: Tactic[] // 立ち回りを書き出していなかった頃のファイルにはない
 }
 
 type BackupFile = {
@@ -24,10 +26,15 @@ type BackupFile = {
     data: BackupData
 }
 
+export type MergeCounts = {
+    added: number   // 追加した数
+    updated: number // ファイルのほうが新しく、上書きした数
+    kept: number    // 手元のほうが新しく、そのままにした数
+}
+
 export type MergeResult = {
-    added: number      // 追加したレシピ
-    updated: number    // ファイルのほうが新しく、上書きしたレシピ
-    kept: number       // 手元のほうが新しく、そのままにしたレシピ
+    recipes: MergeCounts
+    tactics: MergeCounts
     addedMoves: number // 追加した技
 }
 
@@ -43,18 +50,19 @@ const today = () => {
 }
 
 export const exportBackup = async () => {
-    const [moves, recipes, steps, tags, recipeTags] = await Promise.all([
+    const [moves, recipes, steps, tags, recipeTags, tactics] = await Promise.all([
         db.moves.toArray(),
         db.recipes.toArray(),
         db.steps.toArray(),
         db.tags.toArray(),
         db.recipeTags.toArray(),
+        db.tactics.toArray(),
     ])
     const file: BackupFile = {
         app: APP_ID,
         formatVersion: FORMAT_VERSION,
         exportedAt: new Date().toISOString(),
-        data: { moves, recipes, steps, tags, recipeTags },
+        data: { moves, recipes, steps, tags, recipeTags, tactics },
     }
 
     // ファイルを作ってダウンロードさせる
@@ -66,7 +74,7 @@ export const exportBackup = async () => {
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
 
-    return { recipes: recipes.length, moves: moves.length }
+    return { recipes: recipes.length, moves: moves.length, tactics: tactics.length }
 }
 
 // ---- 読み込み前のチェック ----
@@ -93,7 +101,8 @@ export const parseBackup = (text: string): BackupData => {
     }
     const data = json.data
     const keys = ['moves', 'recipes', 'steps', 'tags', 'recipeTags']
-    if (!isObject(data) || !keys.every(k => isRecordList(data[k]))) {
+    if (!isObject(data) || !keys.every(k => isRecordList(data[k])) ||
+        (data.tactics !== undefined && !isRecordList(data.tactics))) {
         throw new Error('ファイルの中身が正しくありません')
     }
     const result = data as unknown as BackupData
@@ -106,7 +115,7 @@ export const parseBackup = (text: string): BackupData => {
     return result
 }
 
-// ---- 置き換え: 全部消してファイルの内容を入れる ----
+// ---- 置き換え: 全部消してファイルの内容を入れる(立ち回りのないファイルなら、立ち回りは空になる) ----
 
 export const replaceAll = async (data: BackupData) => {
     await db.transaction('rw', allTables(), async () => {
@@ -116,6 +125,7 @@ export const replaceAll = async (data: BackupData) => {
         await db.steps.bulkAdd(data.steps)
         await db.tags.bulkAdd(data.tags)
         await db.recipeTags.bulkAdd(data.recipeTags)
+        await db.tactics.bulkAdd(data.tactics ?? [])
     })
 }
 
@@ -130,7 +140,11 @@ export const clearAll = async () => {
 // ---- マージ: 新しいほうを残し、ないものを追加する ----
 
 export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
-    const result: MergeResult = { added: 0, updated: 0, kept: 0, addedMoves: 0 }
+    const result: MergeResult = {
+        recipes: { added: 0, updated: 0, kept: 0 },
+        tactics: { added: 0, updated: 0, kept: 0 },
+        addedMoves: 0,
+    }
 
     await db.transaction('rw', allTables(), async () => {
         // 1. 技: id が同じか、キャラと表記が同じなら同じ技とみなす
@@ -169,14 +183,15 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
 
         // 3. レシピ: 更新日時が新しいほうを残す。
         //    ファイルのほうを採用したら、そのレシピの手順とタグも入れ替える
-        const mapMove = (id?: string) => (id ? moveIdMap.get(id) ?? id : undefined)
+        const mapId = (id: string) => moveIdMap.get(id) ?? id
+        const mapMove = (id?: string) => (id ? mapId(id) : undefined)
         const stepsByRecipe = groupBy(data.steps, s => s.recipeId)
         const tagsByRecipe = groupBy(data.recipeTags, rt => rt.recipeId)
 
         for (const r of data.recipes) {
             const local = await db.recipes.get(r.id)
             if (local && local.updatedAt >= r.updatedAt) {
-                result.kept++
+                result.recipes.kept++
                 continue
             }
 
@@ -187,7 +202,7 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
                 (stepsByRecipe.get(r.id) ?? []).map(s => ({
                     ...s,
                     moveId: mapMove(s.moveId),
-                    altMoveIds: s.altMoveIds?.map(id => moveIdMap.get(id) ?? id),
+                    altMoveIds: s.altMoveIds?.map(mapId),
                 })),
             )
 
@@ -197,9 +212,24 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
             )
 
             if (local) {
-                result.updated++
+                result.recipes.updated++
             } else {
-                result.added++
+                result.recipes.added++
+            }
+        }
+
+        // 4. 立ち回り: 更新日時が新しいほうを残す
+        for (const t of data.tactics ?? []) {
+            const local = await db.tactics.get(t.id)
+            if (local && local.updatedAt >= t.updatedAt) {
+                result.tactics.kept++
+                continue
+            }
+            await db.tactics.put({ ...t, steps: t.steps.map(ids => ids.map(mapId)) })
+            if (local) {
+                result.tactics.updated++
+            } else {
+                result.tactics.added++
             }
         }
     })
