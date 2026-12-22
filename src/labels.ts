@@ -1,4 +1,4 @@
-import type { Kind, Contact, Position, MoveCategory, Mastery } from './db'
+import type { Kind, Contact, Position, MoveCategory, Mastery, Purpose } from './db'
 
 export const KIND_LABEL: Record<Kind, string> = {
     combo: 'コンボ',
@@ -27,6 +27,14 @@ export const CATEGORY_LABEL: Record<MoveCategory, string> = {
     super: 'SA',
     throw: '投げ',
     system: 'システム',
+}
+
+// 立ち回りでの技の用途(この順番でタブを並べる)
+export const PURPOSE_LABEL: Record<Purpose, string> = {
+    sashi: '差し',
+    oki: '置き',
+    whiffPunish: '差し返し',
+    antiAir: '対空',
 }
 
 // 習得度

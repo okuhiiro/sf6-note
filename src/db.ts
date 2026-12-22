@@ -8,6 +8,8 @@ export type Position = 'center' | 'nearCorner' | 'corner'
 // 習得度 0: 未着手 / 1: 練習中 / 2: トレモ安定 / 3: 実戦投入
 export type Mastery = 0 | 1 | 2 | 3
 export type MoveCategory = 'normal' | 'unique' | 'special' | 'super' | 'throw' | 'system'
+// 立ち回りでの技の用途
+export type Purpose = 'sashi' | 'oki' | 'whiffPunish' | 'antiAir'
 
 // ---- テーブルの型 ----
 export interface Recipe {
@@ -51,6 +53,17 @@ export interface Move {
     updatedAt: number
 }
 
+// 立ち回りでの技の使い方(技を順につなげた連携で、各手順に OR で使える技を複数・用途も複数選べる)
+export interface Tactic {
+    id: string
+    characterId: string
+    steps: string[][]     // 技の手順(最低1つ)。1つの手順は、技マスタの技(Move の id)の OR(先頭が本命)
+    purposes: Purpose[]   // 用途(複数可・最低1つ)。version(2) までは purpose(1つだけ)だった
+    notes: string         // 使いどころ・注意点
+    createdAt: number
+    updatedAt: number
+}
+
 export interface Step {
     id: string
     recipeId: string
@@ -80,9 +93,10 @@ export const db = new Dexie('sf6-note') as Dexie & {
     steps: EntityTable<Step, 'id'>
     tags: EntityTable<Tag, 'id'>
     recipeTags: EntityTable<RecipeTag, 'id'>
+    tactics: EntityTable<Tactic, 'id'>
 }
 
-// スキーマ。形を変えるときは version(2) を足し、必要なら .upgrade(...) で既存のデータを変換する
+// スキーマ。形を変えるときは version(6) を足し、必要なら .upgrade(...) で既存のデータを変換する
 db.version(1).stores({
     recipes: 'id, characterId, kind, starterMoveId, *contacts, position, createdAt',
     moves: 'id, characterId, notation',
@@ -90,6 +104,31 @@ db.version(1).stores({
     tags: 'id, &name',
     recipeTags: 'id, recipeId, tagId, &[recipeId+tagId]',
 })
+// 2: 立ち回り(技ごとの使い方)のテーブルを追加。ほかのテーブルは version(1) のまま
+db.version(2).stores({
+    tactics: 'id, characterId, moveId, purpose',
+})
+// 3: 用途を複数選べるようにする(purpose → purposes)
+db.version(3).stores({
+    tactics: 'id, characterId, moveId, *purposes',
+}).upgrade(tx => tx.table('tactics').toCollection().modify(t => {
+    t.purposes = t.purpose ? [t.purpose] : []
+    delete t.purpose
+}))
+// 4: 技を OR で複数選べるようにする(moveId → moveIds)
+db.version(4).stores({
+    tactics: 'id, characterId, *purposes',
+}).upgrade(tx => tx.table('tactics').toCollection().modify(t => {
+    t.moveIds = t.moveId ? [t.moveId] : []
+    delete t.moveId
+}))
+// 5: 技を順につなげられるようにする(moveIds → steps: 今までの技は 1手順目の OR の技になる)
+db.version(5).stores({
+    tactics: 'id, characterId, *purposes',
+}).upgrade(tx => tx.table('tactics').toCollection().modify(t => {
+    t.steps = t.moveIds?.length ? [t.moveIds] : []
+    delete t.moveIds
+}))
 
 // 古い形のレシピを今の形にする(バックアップの読み込み用)。当たり方の値はそのまま移す
 //   v4 まで: hitState(1つ) / v5: contact(1つ) → 今: contacts(配列)
