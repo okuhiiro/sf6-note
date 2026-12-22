@@ -56,7 +56,7 @@ const wrapArrowPath = (from: number, to: number) => {
     const h = DOWN_HEIGHT
     const mid = h / 2
     const head = `M${to - 4} ${h - 6} L${to} ${h - 1} L${to + 4} ${h - 6}`
-    if (Math.abs(from - to) < ARROW_R * 2) return `M${from} 0 V${h - 1} ${head}` // ほぼ真下なら、まっすぐ
+    if (Math.abs(from - to) < ARROW_R * 2) return `M${to} 0 V${h - 1} ${head}` // ほぼ真下なら、矢じりの位置でまっすぐ
     const dir = to < from ? -1 : 1
     return [
         `M${from} 0 V${mid - ARROW_R}`,
