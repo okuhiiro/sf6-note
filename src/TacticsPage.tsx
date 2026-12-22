@@ -17,6 +17,9 @@ const sortPurposes = (ps: Purpose[]) =>
 const memoStyle = { fontSize: 13, whiteSpace: 'pre-wrap' as const, borderLeft: '3px solid #8888', paddingLeft: 8 }
 const inputStyle = { width: '100%', minWidth: 0, boxSizing: 'border-box' as const }
 
+// 1列のグリッド。長い技名より狭く縮めるようにする(ただの display: grid だと、スマホで横にはみ出す)
+const oneColumn = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }
+
 // OR の技のボタン(レシピの手順と同じ見た目)
 const altChipStyle = {
     fontSize: 12,
@@ -92,7 +95,7 @@ function TacticForm({ characterId, moves, editing, defaultPurpose, onDone }: For
         const main = moveById.get(ids[0])
         const altIds = ids.slice(1)
         return (
-            <div key={index} style={{ display: 'grid', gap: 4 }}>
+            <div key={index} style={{ ...oneColumn, gap: 4 }}>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                     {/* 押すと技選びのパネルを開く */}
                     <button onClick={() => setPicking(isPicking(index, false) ? null : { index, alt: false })}
@@ -136,11 +139,11 @@ function TacticForm({ characterId, moves, editing, defaultPurpose, onDone }: For
     }
 
     return (
-        <div style={{ display: 'grid', gap: 8, border: '1px solid #8886', borderRadius: 8, padding: 8, marginBottom: 8 }}>
+        <div style={{ ...oneColumn, gap: 8, border: '1px solid #8886', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             {editing && <strong>編集中</strong>}
 
             {/* 技の手順: 上から順に出す。「＋ 続けて技を足す」で次の手順を足す */}
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ ...oneColumn, gap: 8 }}>
                 {steps.map(stepRow)}
                 <div>
                     <button onClick={addStep} disabled={steps[steps.length - 1].length === 0}>＋ 続けて技を足す</button>
