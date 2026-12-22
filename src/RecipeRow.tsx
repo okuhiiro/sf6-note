@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Mastery, Recipe, Step } from './db'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
-import { countSteps, mainPath, type Segment } from './stepTree'
+import type { Segment } from './stepTree'
 import RouteView from './RouteView'
 
 type Props = {
@@ -9,15 +9,11 @@ type Props = {
     tree: Segment[]
     tagNames: string[]                 // 付いているタグの名前
     label: (s: Step) => ReactNode      // 手順の表示名(メモ付き)
-    notation: (s: Step) => string      // 手順の表記だけ(要約用)
     editing: boolean
     onEdit: () => void
     onRemove: () => void
     onChangeMastery: (m: Mastery) => void
 }
-
-// この手数以上なら折りたたむ(分岐した枝の手順も数える)
-const FOLD_STEPS = 8
 
 const small = { fontSize: 13 }
 
@@ -30,19 +26,9 @@ const MASTERY_COLOR: Record<Mastery, string> = {
 }
 
 export default function RecipeRow({
-    recipe: r, tree, tagNames, label, notation, editing, onEdit, onRemove, onChangeMastery,
+    recipe: r, tree, tagNames, label, editing, onEdit, onRemove, onChangeMastery,
 }: Props) {
     const mastery = r.mastery ?? 0
-    const [open, setOpen] = useState(false)
-
-    // 開閉はボタンだけで行う(手順の文字を選択したり、タップしたりしても開閉しない)
-    const toggle = () => setOpen(!open)
-
-    const total = countSteps(tree)
-    const foldable = total >= FOLD_STEPS
-
-    // 要約: 最初の枝を先頭から順にたどる(1行に入らない分は表示側で ... にする)
-    const summary = mainPath(tree).map(notation).join(' → ')
 
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
@@ -73,34 +59,13 @@ export default function RecipeRow({
                 </div>
             )}
 
-            {/* 3行目以降: メモと手順(短ければそのまま、長ければ要約 ⇔ 全体) */}
-            {!foldable && r.notes && (
+            {/* 3行目以降: メモと手順 */}
+            {r.notes && (
                 <div style={{ fontSize: 15, whiteSpace: 'pre-wrap', marginBottom: 4, opacity: 0.9 }}>{r.notes}</div>
             )}
-            {tree.length > 0 && !foldable && (
+            {tree.length > 0 && (
                 <div style={small}>
                     <RouteView segments={tree} label={label} />
-                </div>
-            )}
-
-            {tree.length > 0 && foldable && (
-                <div style={small}>
-                    {open ? (
-                        <>
-                            {r.notes && (
-                                <div style={{ fontSize: 15, whiteSpace: 'pre-wrap', marginBottom: 4, opacity: 0.9 }}>{r.notes}</div>
-                            )}
-                            <RouteView segments={tree} label={label} />
-                            <button onClick={toggle} aria-expanded style={{ marginTop: 4 }}>▲ 閉じる</button>
-                        </>
-                    ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {summary}
-                            </span>
-                            <button onClick={toggle} aria-expanded={false} style={{ flexShrink: 0 }}>▼ 全体</button>
-                        </div>
-                    )}
                 </div>
             )}
         </li>

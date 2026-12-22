@@ -195,7 +195,6 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                         tree={tree}
                         tagNames={tags.map(t => t.name)}
                         label={labelOf}
-                        notation={notationOf}
                         editing={r.id === editingId}
                         onEdit={() => startEdit(r.id)}
                         onRemove={() => remove(r)}

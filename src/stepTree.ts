@@ -55,7 +55,7 @@ export const moveIdsOf = (s: Pick<Step, 'moveId' | 'altMoveIds'>): string[] =>
 export const isNoteOnly = (s: Pick<Step, 'moveId' | 'altMoveIds'>) => moveIdsOf(s).length === 0
 
 // 手順の表記(例: 2LP、OR の技があれば 2LP OR 5LP。通称があれば通称)。
-// メモだけの手順は、メモの文字(要約や自動タイトルに使う)
+// メモだけの手順は、メモの文字(自動タイトルに使う)
 export const stepNotation = (s: Step, moves: Map<string, Move>) => {
     const ids = moveIdsOf(s)
     if (ids.length === 0) return s.inputNote.trim() || '?'
@@ -76,21 +76,6 @@ export const linearToTree = (steps: Step[]): Step[] => {
     }
     return result
 }
-
-// 最初の枝だけをたどった一本道(一覧の要約表示用)
-export const mainPath = (segments: Segment[]): Step[] => {
-    const path: Step[] = []
-    let segs = segments
-    while (segs.length > 0) {
-        path.push(...segs[0].steps)
-        segs = segs[0].branches
-    }
-    return path
-}
-
-// 手順の総数(分岐した枝も含む)
-export const countSteps = (segments: Segment[]): number =>
-    segments.reduce((n, seg) => n + seg.steps.length + countSteps(seg.branches), 0)
 
 // どこかで分岐しているか
 export const hasBranch = (segments: Segment[]) =>
