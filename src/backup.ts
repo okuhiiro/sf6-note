@@ -31,7 +31,7 @@ export type MergeResult = {
     addedMoves: number // 追加した技
 }
 
-const allTables = () => [db.moves, db.recipes, db.steps, db.tags, db.recipeTags]
+const allTables = () => [db.moves, db.recipes, db.steps, db.tags, db.recipeTags, db.tactics]
 
 // ---- 書き出し ----
 

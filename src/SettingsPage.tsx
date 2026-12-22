@@ -32,7 +32,8 @@ export default function SettingsPage() {
 
             if (modeRef.current === 'replace') {
                 const ok = window.confirm(
-                    `今のデータを全部消して、ファイルの内容(${counts})に置き換えます。よろしいですか?`,
+                    `今のデータを全部消して、ファイルの内容(${counts})に置き換えます。\n` +
+                    '立ち回りはファイルに含まれないため、消えて戻せません。\n\nよろしいですか?',
                 )
                 if (!ok) return
                 await replaceAll(data)
@@ -51,7 +52,7 @@ export default function SettingsPage() {
 
     const onClear = async () => {
         const ok = window.confirm(
-            '技マスタ・レシピ・手順・タグをすべて削除します。元に戻せません。\n' +
+            '技マスタ・レシピ・手順・タグ・立ち回りをすべて削除します。元に戻せません。\n' +
             '必要なら先に「JSON を書き出す」で保存してください。\n\n削除してよろしいですか?',
         )
         if (!ok) return
@@ -88,7 +89,7 @@ export default function SettingsPage() {
 
             <div>
                 <h2 style={{ fontSize: 18, margin: 0 }}>データの削除</h2>
-                <p style={note}>この端末に保存した技マスタ・レシピ・手順・タグをすべて削除します。元に戻せません。</p>
+                <p style={note}>この端末に保存した技マスタ・レシピ・手順・タグ・立ち回りをすべて削除します。元に戻せません。</p>
                 <button onClick={onClear} style={{ color: '#d33', borderColor: '#d33' }}>すべてのデータを削除</button>
             </div>
 
