@@ -28,6 +28,16 @@ const noteStepStyle = {
     fontFamily: 'inherit',
 }
 
+// 他のレシピを参照する手順の枠。押して開けることが分かるように、色付きの枠にする
+const refStepStyle = {
+    background: 'var(--accent-bg)',
+    border: '1px solid var(--accent-border)',
+}
+
+// 手順の内容に合わせた枠
+const boxStyle = (s: Step) =>
+    s.refRecipeId ? { ...stepStyle, ...refStepStyle } : isNoteOnly(s) ? { ...stepStyle, ...noteStepStyle } : stepStyle
+
 // 技と技の間の区切り(→)
 const separatorStyle = {
     display: 'inline-block',
@@ -129,7 +139,7 @@ function Chain({ steps, label, elbow, trunkX }: {
         <span key={s.id} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             {/* 1つ目の技の左に、横線(最後の枝は上からの縦線とつないだ └ の形) */}
             {withElbow && elbow && idx === 0 && <span aria-hidden style={branchElbowStyle(elbow === 'last')} />}
-            <span style={isNoteOnly(s) ? { ...stepStyle, ...noteStepStyle } : stepStyle}>{label(s)}</span>
+            <span style={boxStyle(s)}>{label(s)}</span>
             {sep && <span style={separatorStyle}>→</span>}
         </span>
     )

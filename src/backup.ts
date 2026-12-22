@@ -7,7 +7,7 @@ const APP_ID = 'sf6-note'
 // アプリ名を変える前に書き出したファイルの目印。読み込みだけ受け付ける
 const LEGACY_APP_ID = 'sf6-combo-note'
 // 2: 手順の分岐(parentId)に対応 / 3: レシピの hitState を contact(当たり方)に改名 / 4: 当たり方を複数(contacts)に
-// 5: 立ち回り(tactics)を追加
+// 5: 手順から他のレシピを参照(refRecipeId、keptStarterIds)、立ち回り(tactics)を追加
 const FORMAT_VERSION = 5
 
 export type BackupData = {
@@ -203,6 +203,7 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
                     ...s,
                     moveId: mapMove(s.moveId),
                     altMoveIds: s.altMoveIds?.map(mapId),
+                    keptStarterIds: s.keptStarterIds?.map(mapId),
                 })),
             )
 

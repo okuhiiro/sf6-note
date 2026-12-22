@@ -5,7 +5,10 @@ import type { CharacterId } from './characters'
 import RecipeForm from './RecipeForm'
 import RecipeFilter from './RecipeFilter'
 import { emptyFilter, isFiltering, matchesFilter, type Filter } from './filter'
-import { buildTree, isNoteOnly, moveIdsOf, stepNotation, toSegments } from './stepTree'
+import {
+    buildTree, isNoteOnly, recipeStarterIds, refName, routeText, sortByStarter, stepNotation, toSegments,
+} from './stepTree'
+import { groupBy } from './util'
 import RecipeRow from './RecipeRow'
 
 // 習得度の切り替え。端末間のマージで新しいほうが残るように更新日時も変える
@@ -62,25 +65,22 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
         ])
         const recipes = rawRecipes.sort((a, b) => b.createdAt - a.createdAt)
         const tagById = new Map(tags.map(t => [t.id, t]))
+        const stepsByRecipe = groupBy(steps, s => s.recipeId)
 
         return recipes.map(r => {
-            const mySteps = steps
-                .filter(s => s.recipeId === r.id)
-                .sort((a, b) => a.order - b.order)
+            const mySteps = [...(stepsByRecipe.get(r.id) ?? [])].sort((a, b) => a.order - b.order)
             const myTags = recipeTags
                 .filter(rt => rt.recipeId === r.id)
                 .map(rt => tagById.get(rt.tagId))
                 .filter((t): t is Tag => t !== undefined)
             const tree = toSegments(buildTree(mySteps))
-            // 始動技として使える技: 先頭の手順の技と、その OR の技。
-            // 先頭から別の枝に分かれているときは、どの枝の先頭の技も含める(並び替えには、1つ目の枝の技が先頭に来る)
-            const fromTree = [...new Set(tree.flatMap(seg => moveIdsOf(seg.steps[0])))]
             return {
                 recipe: r,
                 steps: mySteps,
                 tree,
                 tags: myTags,
-                starterIds: fromTree.length > 0 ? fromTree : r.starterMoveId ? [r.starterMoveId] : [],
+                // 始動技として使える技(先頭の手順の技。参照なら参照先の始動技)
+                starterIds: recipeStarterIds(r, stepsByRecipe),
             }
         })
     })
@@ -88,9 +88,18 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
     const editing = rows?.find(x => x.recipe.id === editingId)
 
     // 手順の表示(例: 2MP、OR の技があれば 2LP OR 5LP、メモ付きなら 2MP(目押し))。
-    // 技のない手順は、メモの文字だけを標準の太さで出す(技の表記は太字なので見分けられる)
+    // 技のない手順は、メモの文字だけを標準の太さで出す(技の表記は太字なので見分けられる)。
+    // 他のレシピを参照する手順の枠は RecipeRoute で出す
     const moveMap = new Map(moves?.map(m => [m.id, m]))
-    const notationOf = (s: Step) => stepNotation(s, moveMap)
+    const refs = new Map(rows?.map(x => [x.recipe.id, {
+        name: refName(x.starterIds, moveMap, x.recipe.title),
+        title: x.recipe.title,
+        notes: x.recipe.notes,
+        tree: x.tree,
+    }]))
+    const recipeNames = new Map([...refs].map(([id, ref]) => [id, ref.name]))
+    const startersByRecipe = new Map(rows?.map(x => [x.recipe.id, x.starterIds]))
+    const notationOf = (s: Step) => stepNotation(s, moveMap, recipeNames, startersByRecipe.get(s.recipeId) ?? [])
     const labelOf = (s: Step) => isNoteOnly(s) ? (
         <span style={{ fontSize: 13, opacity: 0.9, fontWeight: 400, whiteSpace: 'pre-wrap' }}>{notationOf(s)}</span>
     ) : (
@@ -116,13 +125,8 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
     const filtered = rows?.filter(x =>
         matchesFilter(x.recipe, filter, { tagIds: x.tags.map(t => t.id), starterIds: x.starterIds })) ?? []
 
-    // 始動技順: 技マスタでの位置で比べる(OR の技ではなく、先頭の技を使う)。
-    // 技が見つからないレシピは最後。sort は安定なので、同じ始動技の中は新しい順のまま
-    const moveOrder = new Map(moves?.map((m, i) => [m.id, i]))
-    const starterRank = (starterIds: string[]) => moveOrder.get(starterIds[0]) ?? Number.MAX_SAFE_INTEGER
-    const visible = sortBy === 'starter'
-        ? [...filtered].sort((a, b) => starterRank(a.starterIds) - starterRank(b.starterIds))
-        : filtered
+    // 始動技順なら並べ替える(同じ始動技の中は新しい順のまま)
+    const visible = sortBy === 'starter' ? sortByStarter(filtered, x => x.starterIds, moves ?? []) : filtered
 
     const startEdit = (id: string) => {
         setEditingId(id)
@@ -131,12 +135,40 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
-    // 削除。元に戻せないので、押したときに確認する
+    // 削除。元に戻せないので、押したときに確認する。
+    // 他のレシピの手順から参照されているときは、その手順を、削除するレシピの内容を書いたメモに置き換える。
+    // 入力中の手順までは置き換えられないので、フォームを開いている間は削除できない
     const remove = async (r: Recipe) => {
-        if (!window.confirm(`レシピ「${r.title || '(タイトルなし)'}」を削除します。元に戻せません。よろしいですか?`)) return
         const id = r.id
-        if (id === editingId) setEditingId(null)
+        const users = rows?.filter(x => x.recipe.id !== id && x.steps.some(s => s.refRecipeId === id)) ?? []
+        const usedMessage = users.length === 0 ? '' : [
+            `\n\nこのレシピは、次の${users.length}件のレシピの手順で使われています。`,
+            ...users.map(x => `・${x.recipe.title}`),
+            '使っている手順は、今の内容を書いたメモに置き換わります。\n\n',
+        ].join('\n')
+        if (!window.confirm(`レシピ「${r.title || '(タイトルなし)'}」を削除します。元に戻せません。${usedMessage}よろしいですか?`)) return
+
+        // 置き換えるメモ: タイトルと手順(タイトルが手順そのものなら、手順だけ)
+        const removed = rows?.find(x => x.recipe.id === id)
+        const tree = removed?.tree ?? []
+        const route = routeText(tree, s => {
+            const text = notationOf(s)
+            return s.inputNote && !isNoteOnly(s) ? `${text}(${s.inputNote})` : text
+        })
+        const memo = r.title && r.title !== routeText(tree, notationOf) ? `${r.title}: ${route}` : route
+
         await db.transaction('rw', db.recipes, db.steps, db.recipeTags, async () => {
+            for (const x of users) {
+                for (const s of x.steps.filter(s => s.refRecipeId === id)) {
+                    await db.steps.update(s.id, {
+                        refRecipeId: undefined,
+                        keptStarterIds: removed?.starterIds, // 先頭の手順なら、始動技として使い続ける
+                        inputNote: s.inputNote ? `${memo}(${s.inputNote})` : memo,
+                    })
+                }
+                // 端末間のマージで残るように、更新日時も変える
+                await db.recipes.update(x.recipe.id, { updatedAt: Date.now() })
+            }
             await db.steps.where('recipeId').equals(id).delete()
             await db.recipeTags.where('recipeId').equals(id).delete()
             await db.recipes.delete(id)
@@ -171,11 +203,12 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                 <RecipeForm
                     key={editing.recipe.id}
                     characterId={characterId}
+                    sortByStarterMove={sortBy === 'starter'}
                     editing={{ recipe: editing.recipe, steps: editing.steps, tagIds: editing.tags.map(t => t.id) }}
                     onDone={() => setEditingId(null)}
                 />
             ) : formOpen && (
-                <RecipeForm key="new" characterId={characterId} />
+                <RecipeForm key="new" characterId={characterId} sortByStarterMove={sortBy === 'starter'} />
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13, marginTop: 8 }}>
@@ -195,7 +228,9 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                         tree={tree}
                         tagNames={tags.map(t => t.name)}
                         label={labelOf}
+                        refs={refs}
                         editing={r.id === editingId}
+                        removable={!formOpen && !editing}
                         onEdit={() => startEdit(r.id)}
                         onRemove={() => remove(r)}
                         onChangeMastery={m => changeMastery(r, m)}

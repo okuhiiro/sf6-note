@@ -2,11 +2,15 @@ import { useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
     db, newId, getMoves, moveNotation,
-    type Kind, type Contact, type Position, type Recipe, type Step,
+    type Kind, type Contact, type Move, type Position, type Recipe, type Step,
 } from './db'
 import type { CharacterId } from './characters'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL } from './labels'
-import { buildTree, moveIdsOf, routeText, stepNotation, toSegments } from './stepTree'
+import {
+    DELETED_RECIPE_LABEL, buildTree, loopNotation, moveIdsOf, recipeStarterIds, refName, routeText, sortByStarter,
+    starterIdsOf, stepNotation, toSegments,
+} from './stepTree'
+import { groupBy } from './util'
 import MovePicker from './MovePicker'
 import { BRANCH_INDENT, branchElbowStyle, branchVerticalStyle } from './branchLine'
 
@@ -28,7 +32,12 @@ const chipStyle = (selected: boolean) => ({
 
 // 保存前の手順(画面の中だけで使う)。parentKey は直前の手順の key('' なら先頭)
 // altMoveIds は OR で使える技(例: 2LP OR 5LP)。続きは共通
-type DraftStep = { key: string; parentKey: string; moveId: string; altMoveIds: string[]; inputNote: string }
+// refRecipeId は参照するレシピ('' ならなし)。参照する手順は技を持たない
+// keptStarterIds は、参照先が削除されてメモに置き換わった手順の始動技(技かレシピを選ぶか、メモを空にするとなくなる)
+type DraftStep = {
+    key: string; parentKey: string; moveId: string; altMoveIds: string[]; refRecipeId: string
+    keptStarterIds: string[]; inputNote: string
+}
 
 // 当たり方の選択肢(表示する順番)
 const ALL_CONTACTS = Object.keys(CONTACT_LABEL) as Contact[]
@@ -45,17 +54,21 @@ const altChipStyle = {
 
 type Props = {
     characterId: CharacterId
+    sortByStarterMove: boolean // 一覧の並び順が始動技順か(参照先の候補も同じ順に並べる)
     editing?: { recipe: Recipe; steps: Step[]; tagIds: string[] } // 渡されたら編集モード
     onDone?: () => void                          // 編集モードで、更新・キャンセルのときに呼ぶ
 }
 
-export default function RecipeForm({ characterId, editing, onDone }: Props) {
+export default function RecipeForm({ characterId, sortByStarterMove, editing, onDone }: Props) {
     const moves = useLiveQuery(() => getMoves(characterId), [characterId])
 
     // 技選びのパネルを開いている手順の key と、OR の技を選んでいるか(null なら閉じている)
     const [picking, setPicking] = useState<{ key: string; alt: boolean } | null>(null)
     const isPicking = (key: string, alt: boolean) => picking?.key === key && picking.alt === alt
     const r = editing?.recipe
+    // このレシピの id。新規でも、自分自身への参照(ループ)を選べるように先に決めておく
+    const [newRecipeId, setNewRecipeId] = useState(newId)
+    const selfId = r?.id ?? newRecipeId
 
     // 編集モードなら、既存の値を初期値にする
     const [kind, setKind] = useState<Kind>(r?.kind ?? 'combo')
@@ -91,9 +104,23 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             parentKey: s.parentId && ids.has(s.parentId) ? s.parentId : '',
             moveId: s.moveId ?? '',
             altMoveIds: s.altMoveIds ?? [],
+            refRecipeId: s.refRecipeId ?? '',
+            keptStarterIds: s.keptStarterIds ?? [],
             inputNote: s.inputNote,
         }))
     })
+
+    // 参照先の候補にするレシピ(同じキャラ)と、全レシピの手順
+    const recipeData = useLiveQuery(async () => {
+        const [recipes, allSteps] = await Promise.all([
+            db.recipes.where('characterId').equals(characterId).toArray(),
+            db.steps.toArray(),
+        ])
+        return {
+            recipes: recipes.sort((a, b) => b.createdAt - a.createdAt),
+            stepsByRecipe: groupBy(allSteps, s => s.recipeId),
+        }
+    }, [characterId])
 
     if (moves && moves.length === 0) {
         return <p>先に「技マスタ」で技を登録してください。</p>
@@ -107,7 +134,8 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
     const dropEmptyPicked = (list: DraftStep[], keep?: string) => {
         if (!picking || picking.key === keep) return list
         const cur = list.find(s => s.key === picking.key)
-        if (!cur || cur.moveId || cur.inputNote.trim() || list.some(s => s.parentKey === cur.key)) return list
+        if (!cur || cur.moveId || cur.refRecipeId || cur.inputNote.trim()) return list
+        if (list.some(s => s.parentKey === cur.key)) return list
         return list.filter(s => s !== cur)
     }
 
@@ -124,14 +152,75 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
     // 足した手順は技が未選択のまま、すぐに技選びのパネルを開く
     const addNext = (parentKey: string, base = dropEmptyPicked(steps, parentKey)) => {
         const key = newId()
-        setSteps([...base, { key, parentKey, moveId: '', altMoveIds: [], inputNote: '' }])
+        setSteps([...base, {
+            key, parentKey, moveId: '', altMoveIds: [], refRecipeId: '', keptStarterIds: [], inputNote: '',
+        }])
         setPicking({ key, alt: false })
     }
 
     const moveById = new Map(moves?.map(m => [m.id, m]))
 
-    // 技もメモもない手順があるか(あれば保存できない。メモだけの手順は OK)
-    const emptyStep = steps.some(s => !s.moveId && !s.inputNote.trim())
+    const stepsByRecipe = recipeData?.stepsByRecipe ?? new Map<string, Step[]>()
+    // 参照する手順に出す、参照先の名前(始動技)
+    // (save では、描画で使う値を渡さないように、技の Map を作り直して呼ぶ。渡すと lint の react-hooks/purity に掛かる)
+    const namesWith = (moveMap: Map<string, Move>) => new Map(recipeData?.recipes.map(
+        x => [x.id, refName(recipeStarterIds(x, stepsByRecipe), moveMap, x.title)]))
+    const recipeNames = namesWith(moveById)
+
+    // 入力中の手順を、保存する形にする。order は同じ直前の手順を持つ中での順番
+    const toSteps = (): Step[] => {
+        const siblingCount = new Map<string, number>()
+        return steps.map(s => {
+            const order = (siblingCount.get(s.parentKey) ?? 0) + 1
+            siblingCount.set(s.parentKey, order)
+            return {
+                id: s.key,
+                recipeId: selfId,
+                parentId: s.parentKey || undefined,
+                order,
+                moveId: s.moveId || undefined,
+                altMoveIds: s.altMoveIds.length > 0 ? s.altMoveIds : undefined,
+                refRecipeId: s.refRecipeId || undefined,
+                keptStarterIds: s.keptStarterIds.length > 0 ? s.keptStarterIds : undefined,
+                inputNote: s.inputNote,
+            }
+        })
+    }
+    // このレシピの始動技(先頭の手順の技。参照なら参照先の始動技)と、ループの手順の表記
+    const starterIdsFor = (list: Step[]) => starterIdsOf(list, stepsByRecipe, new Set([selfId]))
+    const loopText = loopNotation(starterIdsFor(toSteps()), moveById)
+
+    // 参照先の候補は、同じキャラの他のレシピ(自分自身は、下の loopOption で選ぶ)。
+    // 並びは一覧と同じ(新しい順か、始動技順)
+    const recipes = recipeData?.recipes.filter(x => x.id !== selfId) ?? []
+    const recipeOptions = (sortByStarterMove
+        ? sortByStarter(recipes, x => recipeStarterIds(x, stepsByRecipe), moves ?? [])
+        : recipes)
+        .map(x => ({
+            id: x.id,
+            title: x.title,
+            detail: [
+                KIND_LABEL[x.kind],
+                x.contacts.map(c => CONTACT_LABEL[c]).join('・'),
+                POSITION_LABEL[x.position],
+                ...(x.damage !== undefined ? [`${x.damage}ダメ`] : []),
+            ].join(' / '),
+            disabled: false,
+        }))
+
+    // 自分自身への参照(ループコンボ用)。先頭の手順は、戻る前の手順がないので選べない
+    const loopOption = (s: DraftStep) => ({
+        id: selfId,
+        title: loopText,
+        detail: s.parentKey ? '始動技に戻って繰り返す(ループコンボ)' : '先頭の手順のため選べません',
+        disabled: !s.parentKey,
+    })
+
+    // 技もメモもレシピの参照もない手順があるか(あれば保存できない。メモだけの手順は OK)
+    const emptyStep = steps.some(s => !s.moveId && !s.refRecipeId && !s.inputNote.trim())
+    // 参照先が削除された手順があるか(入力中に、別のタブなどで削除した場合。あれば保存できない)
+    const missingRef = !!recipeData &&
+        steps.some(s => s.refRecipeId && s.refRecipeId !== selfId && !recipeNames.has(s.refRecipeId))
 
     const toggleTag = (id: string) =>
         setTagIds(tagIds.includes(id) ? tagIds.filter(x => x !== id) : [...tagIds, id])
@@ -203,7 +292,10 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             ? base.find(s => s.key === cur.parentKey)
             : (kids => (kids.length === 1 ? kids[0] : undefined))(base.filter(s => s.parentKey === cur.key))
         if (!next) return
-        const content = (s: DraftStep) => ({ moveId: s.moveId, altMoveIds: s.altMoveIds, inputNote: s.inputNote })
+        const content = (s: DraftStep) => ({
+            moveId: s.moveId, altMoveIds: s.altMoveIds, refRecipeId: s.refRecipeId,
+            keptStarterIds: s.keptStarterIds, inputNote: s.inputNote,
+        })
         setSteps(base.map(s => (s === cur ? { ...s, ...content(next) } : s === next ? { ...s, ...content(cur) } : s)))
         setPicking(null)
     }
@@ -226,34 +318,22 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
     }
 
     const save = async () => {
-        if (steps.length === 0 || emptyStep) return
+        if (steps.length === 0 || emptyStep || missingRef) return
         const moveMap = new Map(moves?.map(m => [m.id, m]))
         const now = Date.now()
-        const recipeId = r?.id ?? newId()
+        const recipeId = selfId
 
-        // 保存用の手順。order は同じ直前の手順を持つ中での順番
-        const siblingCount = new Map<string, number>()
-        const newSteps: Step[] = steps.map(s => {
-            const order = (siblingCount.get(s.parentKey) ?? 0) + 1
-            siblingCount.set(s.parentKey, order)
-            return {
-                id: s.key,
-                recipeId,
-                parentId: s.parentKey || undefined,
-                order,
-                moveId: s.moveId || undefined,
-                altMoveIds: s.altMoveIds.length > 0 ? s.altMoveIds : undefined,
-                inputNote: s.inputNote,
-            }
-        })
-        const autoTitle = routeText(toSegments(buildTree(newSteps)), s => stepNotation(s, moveMap))
+        const newSteps = toSteps()
+        const starterIds = starterIdsFor(newSteps)
+        const autoTitle = routeText(toSegments(buildTree(newSteps)),
+            s => stepNotation(s, moveMap, namesWith(moveMap), starterIds))
 
         // 新規でも編集でも共通の項目
         const fields = {
             kind,
             title: title.trim() || autoTitle,
             notes,
-            starterMoveId: childrenOf('')[0]?.moveId || undefined, // 先頭の手順
+            starterMoveId: starterIds[0], // 先頭の手順(参照なら参照先の始動技)
             contacts: ALL_CONTACTS.filter(c => contacts.includes(c)), // 並びは選択肢の順にそろえる
             position,
             damage: damage.trim() === '' ? undefined : Number(damage),
@@ -293,15 +373,24 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
         setNotes('')
         setTagIds([])
         setSteps([])
+        setNewRecipeId(newId())
     }
 
     // 選んだ技を手順に入れる。本命の技なら差し替え、OR の技なら足す(同じ技は二重に入れない)
     const selectMove = (s: DraftStep, id: string, alt: boolean) => {
         if (!alt) {
-            updateStep(s.key, { moveId: id, altMoveIds: s.altMoveIds.filter(x => x !== id) })
+            updateStep(s.key, {
+                moveId: id, altMoveIds: s.altMoveIds.filter(x => x !== id), refRecipeId: '', keptStarterIds: [],
+            })
         } else if (id !== s.moveId && !s.altMoveIds.includes(id)) {
             updateStep(s.key, { altMoveIds: [...s.altMoveIds, id] })
         }
+        setPicking(null)
+    }
+
+    // 手順を、他のレシピの参照にする(技と OR の技は外す)
+    const selectRecipe = (s: DraftStep, id: string) => {
+        updateStep(s.key, { refRecipeId: id, moveId: '', altMoveIds: [], keptStarterIds: [] })
         setPicking(null)
     }
 
@@ -313,8 +402,12 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
         const sibs = childrenOf(s.parentKey)
         const branchIndex = sibs.indexOf(s)
         const isBranchHead = sibs.length > 1
-        const canUp = isBranchHead ? branchIndex > 0 : !!s.parentKey
-        const canDown = isBranchHead ? branchIndex < sibs.length - 1 : childrenOf(s.key).length === 1
+        // ただし、入れ替えると「自分自身へのループ」が先頭の手順に来るときは、入れ替えない(loopOption と同じ制限)
+        const loopToHead = (upper: DraftStep, lower: DraftStep) => !upper.parentKey && lower.refRecipeId === selfId
+        const parent = steps.find(x => x.key === s.parentKey)
+        const kids = childrenOf(s.key)
+        const canUp = isBranchHead ? branchIndex > 0 : !!parent && !loopToHead(parent, s)
+        const canDown = isBranchHead ? branchIndex < sibs.length - 1 : kids.length === 1 && !loopToHead(s, kids[0])
         const unit = isBranchHead ? '枝' : '手順'
         const note = isBranchHead ? '(続きの手順もいっしょに動く)' : '(前後の手順と技・メモを入れ替える)'
         const move = isBranchHead ? moveBranch : moveStep
@@ -326,8 +419,9 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
                 <button onClick={() => togglePicking(s.key, false)}
                     aria-expanded={isPicking(s.key, false)}
                     style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {mainMove
-                        ? <><strong>{moveNotation(mainMove)}</strong> {mainMove.name}</>
+                    {s.refRecipeId === selfId ? <strong>{loopText}</strong>
+                        : s.refRecipeId ? <>レシピ: <strong>{recipeNames.get(s.refRecipeId) ?? (recipeData ? DELETED_RECIPE_LABEL : '…')}</strong></>
+                        : mainMove ? <><strong>{moveNotation(mainMove)}</strong> {mainMove.name}</>
                         : <span style={{ opacity: 0.6 }}>{s.inputNote.trim() ? '技なし(メモだけ) ▼' : '技を選ぶ ▼'}</span>}
                 </button>
                 {/* OR で使える技を足す(続きは共通)。技選びを開いている間は「－OR」になり、押すと閉じる */}
@@ -358,11 +452,18 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
                     disabledIds={picking.alt ? moveIdsOf(s) : undefined}
                     onSelect={id => selectMove(s, id, picking.alt)}
                     onClose={() => changePicking(null)}
+                    recipes={picking.alt ? undefined : {
+                        options: [loopOption(s), ...recipeOptions],
+                        value: s.refRecipeId,
+                        onSelect: id => selectRecipe(s, id),
+                    }}
                 />
             )}
             <div style={{ display: 'flex', gap: 4 }}>
-                <input value={s.inputNote} onChange={e => updateStep(s.key, { inputNote: e.target.value })}
-                    placeholder={s.moveId ? 'メモ(目押し等)' : 'メモ(技を選ばず、メモだけの手順にもできます)'}
+                <input value={s.inputNote} onChange={e => updateStep(s.key, {
+                    inputNote: e.target.value, ...(e.target.value.trim() ? {} : { keptStarterIds: [] }),
+                })}
+                    placeholder={s.moveId || s.refRecipeId ? 'メモ(目押し等)' : 'メモ(技を選ばず、メモだけの手順にもできます)'}
                     style={{ flex: 1, minWidth: 0 }} />
                 <button onClick={() => move(s.key, -1)} disabled={!canUp}
                     aria-label={`この${unit}を上へ`} title={`この${unit}を上へ${note}`}>▲</button>
@@ -476,10 +577,11 @@ export default function RecipeForm({ characterId, editing, onDone }: Props) {
             <div style={{ display: 'flex', gap: 8 }}>
                 {/* 手順が1つもないときだけ。手順があれば、各行の「＋続き」で足す */}
                 {steps.length === 0 && <button onClick={() => addNext('')}>最初の手順を追加</button>}
-                <button onClick={save} disabled={steps.length === 0 || emptyStep}>{r ? '更新' : '保存'}</button>
+                <button onClick={save} disabled={steps.length === 0 || emptyStep || missingRef}>{r ? '更新' : '保存'}</button>
                 {r && <button onClick={onDone}>キャンセル</button>}
             </div>
             {emptyStep && <span style={{ fontSize: 12, opacity: 0.7 }}>技もメモもない手順があります。どちらかを入れると保存できます</span>}
+            {missingRef && <span style={{ fontSize: 12, opacity: 0.7 }}>削除されたレシピを参照している手順があります。選び直すか消すと保存できます</span>}
         </div>
     )
 }

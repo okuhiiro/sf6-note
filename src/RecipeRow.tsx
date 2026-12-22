@@ -2,14 +2,16 @@ import type { ReactNode } from 'react'
 import type { Mastery, Recipe, Step } from './db'
 import { KIND_LABEL, CONTACT_LABEL, POSITION_LABEL, MASTERY_LABEL } from './labels'
 import type { Segment } from './stepTree'
-import RouteView from './RouteView'
+import RecipeRoute, { type RefTarget } from './RecipeRoute'
 
 type Props = {
     recipe: Recipe
     tree: Segment[]
     tagNames: string[]                 // 付いているタグの名前
     label: (s: Step) => ReactNode      // 手順の表示名(メモ付き)
+    refs: Map<string, RefTarget>       // 手順が参照できるレシピ
     editing: boolean
+    removable: boolean                 // 削除できるか(フォームを開いている間はできない)
     onEdit: () => void
     onRemove: () => void
     onChangeMastery: (m: Mastery) => void
@@ -26,7 +28,7 @@ const MASTERY_COLOR: Record<Mastery, string> = {
 }
 
 export default function RecipeRow({
-    recipe: r, tree, tagNames, label, editing, onEdit, onRemove, onChangeMastery,
+    recipe: r, tree, tagNames, label, refs, editing, removable, onEdit, onRemove, onChangeMastery,
 }: Props) {
     const mastery = r.mastery ?? 0
 
@@ -49,7 +51,7 @@ export default function RecipeRow({
                     {r.damage !== undefined && ` / ${r.damage}ダメ`}
                 </span>
                 <button onClick={onEdit}>編集</button>
-                <button onClick={onRemove}>削除</button>
+                <button onClick={onRemove} disabled={!removable}>削除</button>
             </div>
 
             {/* タグ */}
@@ -65,7 +67,7 @@ export default function RecipeRow({
             )}
             {tree.length > 0 && (
                 <div style={small}>
-                    <RouteView segments={tree} label={label} />
+                    <RecipeRoute segments={tree} label={label} refs={refs} path={[r.id]} />
                 </div>
             )}
         </li>

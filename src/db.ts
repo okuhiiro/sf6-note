@@ -71,7 +71,9 @@ export interface Step {
     order: number           // 同じ直前の手順を持つ中での順番(分岐の並び)
     moveId?: string
     altMoveIds?: string[]   // OR で使える技(例: 2LP OR 5LP)。続きは共通。表示は 2LP/5LP
-    inputNote: string       // 入力メモ(例: 目押し、ディレイ)
+    refRecipeId?: string    // 参照するレシピ(同じキャラ)。この手順は技を持たず、そのレシピの手順を指す
+    keptStarterIds?: string[] // 参照先が削除されてメモに置き換わった手順の、参照先の始動技(Move の id)
+    inputNote: string      // 入力メモ(例: 目押し、ディレイ)
     gapFrames?: number      // 連携の隙間F
 }
 
