@@ -73,8 +73,7 @@ export default function RecipeForm({ characterId, sortByStarterMove, editing, on
     // 編集モードなら、既存の値を初期値にする
     const [kind, setKind] = useState<Kind>(r?.kind ?? 'combo')
     const [title, setTitle] = useState(r?.title ?? '')
-    // 当たり方は最低1つ。保存済みのデータが空でも(不正なデータ)通常ヒットから始める
-    const [contacts, setContacts] = useState<Contact[]>(r?.contacts?.length ? r.contacts : ['normal'])
+    const [contacts, setContacts] = useState<Contact[]>(r?.contacts ?? ['normal'])
     // 当たり方の付け外し(最低1つは必要なので、最後の1つは外さない)
     const toggleContact = (c: Contact) =>
         setContacts(contacts.includes(c)
@@ -164,7 +163,7 @@ export default function RecipeForm({ characterId, sortByStarterMove, editing, on
     // 参照する手順に出す、参照先の名前(始動技)
     // (save では、描画で使う値を渡さないように、技の Map を作り直して呼ぶ。渡すと lint の react-hooks/purity に掛かる)
     const namesWith = (moveMap: Map<string, Move>) => new Map(recipeData?.recipes.map(
-        x => [x.id, refName(recipeStarterIds(x, stepsByRecipe), moveMap, x.title)]))
+        x => [x.id, refName(recipeStarterIds(x.id, stepsByRecipe), moveMap, x.title)]))
     const recipeNames = namesWith(moveById)
 
     // 入力中の手順を、保存する形にする。order は同じ直前の手順を持つ中での順番
@@ -194,7 +193,7 @@ export default function RecipeForm({ characterId, sortByStarterMove, editing, on
     // 並びは一覧と同じ(新しい順か、始動技順)
     const recipes = recipeData?.recipes.filter(x => x.id !== selfId) ?? []
     const recipeOptions = (sortByStarterMove
-        ? sortByStarter(recipes, x => recipeStarterIds(x, stepsByRecipe), moves ?? [])
+        ? sortByStarter(recipes, x => recipeStarterIds(x.id, stepsByRecipe), moves ?? [])
         : recipes)
         .map(x => ({
             id: x.id,
@@ -333,7 +332,6 @@ export default function RecipeForm({ characterId, sortByStarterMove, editing, on
             kind,
             title: title.trim() || autoTitle,
             notes,
-            starterMoveId: starterIds[0], // 先頭の手順(参照なら参照先の始動技)
             contacts: ALL_CONTACTS.filter(c => contacts.includes(c)), // 並びは選択肢の順にそろえる
             position,
             damage: damage.trim() === '' ? undefined : Number(damage),
@@ -351,8 +349,6 @@ export default function RecipeForm({ characterId, sortByStarterMove, editing, on
                     ...fields,
                     id: recipeId,
                     characterId,
-                    isFavorite: false,
-                    inUse: false,
                     mastery: 0,
                     createdAt: now,
                 })

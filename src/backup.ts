@@ -1,13 +1,8 @@
-import { db, upgradeRecipe, type Move, type Recipe, type Step, type Tag, type RecipeTag, type Tactic } from './db'
-import { linearToTree } from './stepTree'
+import { db, type Move, type Recipe, type Step, type Tag, type RecipeTag, type Tactic } from './db'
 import { groupBy } from './util'
 
-// ファイルの目印と形式のバージョン(データの形を変えたら上げる)
+// ファイルの目印と形式のバージョン(データの形を変えたら上げる。違うバージョンのファイルは読み込めない)
 const APP_ID = 'sf6-note'
-// アプリ名を変える前に書き出したファイルの目印。読み込みだけ受け付ける
-const LEGACY_APP_ID = 'sf6-combo-note'
-// 2: 手順の分岐(parentId)に対応 / 3: レシピの hitState を contact(当たり方)に改名 / 4: 当たり方を複数(contacts)に
-// 5: 手順から他のレシピを参照(refRecipeId、keptStarterIds)、立ち回り(tactics)を追加
 const FORMAT_VERSION = 5
 
 export type BackupData = {
@@ -16,7 +11,7 @@ export type BackupData = {
     steps: Step[]
     tags: Tag[]
     recipeTags: RecipeTag[]
-    tactics?: Tactic[] // 立ち回りを書き出していなかった頃のファイルにはない
+    tactics: Tactic[]
 }
 
 type BackupFile = {
@@ -93,29 +88,21 @@ export const parseBackup = (text: string): BackupData => {
     } catch {
         throw new Error('JSON として読み込めませんでした')
     }
-    if (!isObject(json) || (json.app !== APP_ID && json.app !== LEGACY_APP_ID)) {
+    if (!isObject(json) || json.app !== APP_ID) {
         throw new Error('SF6 ノートの書き出しファイルではありません')
     }
-    if (typeof json.formatVersion !== 'number' || json.formatVersion > FORMAT_VERSION) {
-        throw new Error('このアプリより新しい形式のファイルです。アプリを更新してください')
+    if (json.formatVersion !== FORMAT_VERSION) {
+        throw new Error('ファイルの形式が、このアプリのものと違います。書き出した端末と、この端末のアプリを最新にして書き出し直してください')
     }
     const data = json.data
-    const keys = ['moves', 'recipes', 'steps', 'tags', 'recipeTags']
-    if (!isObject(data) || !keys.every(k => isRecordList(data[k])) ||
-        (data.tactics !== undefined && !isRecordList(data.tactics))) {
+    const keys = ['moves', 'recipes', 'steps', 'tags', 'recipeTags', 'tactics']
+    if (!isObject(data) || !keys.every(k => isRecordList(data[k]))) {
         throw new Error('ファイルの中身が正しくありません')
     }
-    const result = data as unknown as BackupData
-    // 形式1(分岐なし)のファイルは、手順を一本道の木に変換する
-    if (json.formatVersion < 2) result.steps = linearToTree(result.steps)
-    // レシピの当たり方を今の形(contacts)にそろえる。形式3までのファイルは hitState / contact から移し、
-    // 形式4でも contacts が空の不正なデータは通常ヒットにする(今の形のレシピは変わらない)。
-    // 使わなくなった driveCost / saCost も、ここで取り除く
-    result.recipes = result.recipes.map(upgradeRecipe)
-    return result
+    return data as unknown as BackupData
 }
 
-// ---- 置き換え: 全部消してファイルの内容を入れる(立ち回りのないファイルなら、立ち回りは空になる) ----
+// ---- 置き換え: 全部消してファイルの内容を入れる ----
 
 export const replaceAll = async (data: BackupData) => {
     await db.transaction('rw', allTables(), async () => {
@@ -125,7 +112,7 @@ export const replaceAll = async (data: BackupData) => {
         await db.steps.bulkAdd(data.steps)
         await db.tags.bulkAdd(data.tags)
         await db.recipeTags.bulkAdd(data.recipeTags)
-        await db.tactics.bulkAdd(data.tactics ?? [])
+        await db.tactics.bulkAdd(data.tactics)
     })
 }
 
@@ -184,7 +171,6 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
         // 3. レシピ: 更新日時が新しいほうを残す。
         //    ファイルのほうを採用したら、そのレシピの手順とタグも入れ替える
         const mapId = (id: string) => moveIdMap.get(id) ?? id
-        const mapMove = (id?: string) => (id ? mapId(id) : undefined)
         const stepsByRecipe = groupBy(data.steps, s => s.recipeId)
         const tagsByRecipe = groupBy(data.recipeTags, rt => rt.recipeId)
 
@@ -195,13 +181,13 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
                 continue
             }
 
-            await db.recipes.put({ ...r, starterMoveId: mapMove(r.starterMoveId) })
+            await db.recipes.put(r)
 
             await db.steps.where('recipeId').equals(r.id).delete()
             await db.steps.bulkPut(
                 (stepsByRecipe.get(r.id) ?? []).map(s => ({
                     ...s,
-                    moveId: mapMove(s.moveId),
+                    moveId: s.moveId && mapId(s.moveId),
                     altMoveIds: s.altMoveIds?.map(mapId),
                     keptStarterIds: s.keptStarterIds?.map(mapId),
                 })),
@@ -220,7 +206,7 @@ export const mergeBackup = async (data: BackupData): Promise<MergeResult> => {
         }
 
         // 4. 立ち回り: 更新日時が新しいほうを残す
-        for (const t of data.tactics ?? []) {
+        for (const t of data.tactics) {
             const local = await db.tactics.get(t.id)
             if (local && local.updatedAt >= t.updatedAt) {
                 result.tactics.kept++

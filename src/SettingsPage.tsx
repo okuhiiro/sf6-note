@@ -32,13 +32,11 @@ export default function SettingsPage() {
         try {
             const data = parseBackup(await file.text())
             const counts =
-                `レシピ ${data.recipes.length}件、立ち回り ${data.tactics?.length ?? 0}件、技 ${data.moves.length}件`
+                `レシピ ${data.recipes.length}件、立ち回り ${data.tactics.length}件、技 ${data.moves.length}件`
 
             if (modeRef.current === 'replace') {
                 const ok = window.confirm(
-                    `今のデータを全部消して、ファイルの内容(${counts})に置き換えます。\n` +
-                    (data.tactics ? '' : 'このファイルには立ち回りが含まれないため、今の立ち回りは消えて戻せません。\n') +
-                    '\nよろしいですか?',
+                    `今のデータを全部消して、ファイルの内容(${counts})に置き換えます。\n\nよろしいですか?`,
                 )
                 if (!ok) return
                 await replaceAll(data)

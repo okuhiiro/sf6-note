@@ -35,7 +35,7 @@ export const matchesFilter = (r: Recipe, f: Filter, { tagIds, starterIds }: { ta
     (f.starterMoveId.length === 0 || f.starterMoveId.some(id => starterIds.includes(id))) &&
     (f.contact.length === 0 || f.contact.some(c => r.contacts.includes(c))) && // レシピの当たり方のどれかが合えば OK
     anyOf(f.position, r.position) &&
-    anyOf(f.mastery, String(r.mastery ?? 0)) &&
+    anyOf(f.mastery, String(r.mastery)) &&
     (f.tag.length === 0 || f.tag.some(t => tagIds.includes(t)))
 
 // 条件が指定されているか(一覧の項目は1つ以上選んでいるか)

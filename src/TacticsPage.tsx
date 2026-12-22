@@ -9,9 +9,9 @@ const PURPOSES = Object.keys(PURPOSE_LABEL) as Purpose[]
 // 一覧で用途の順に並べるための順位
 const PURPOSE_RANK = new Map(PURPOSES.map((p, i) => [p, i]))
 
-// 用途を表示順(タブの順)に並べる。今の用途にない値(昔の名前など)は除く
+// 用途を表示順(タブの順)に並べる
 const sortPurposes = (ps: Purpose[]) =>
-    ps.filter(p => PURPOSE_RANK.has(p)).sort((a, b) => PURPOSE_RANK.get(a)! - PURPOSE_RANK.get(b)!)
+    [...ps].sort((a, b) => PURPOSE_RANK.get(a)! - PURPOSE_RANK.get(b)!)
 
 // 3行目の自分のメモ(技マスタと同じ見た目)
 const memoStyle = { fontSize: 13, whiteSpace: 'pre-wrap' as const, borderLeft: '3px solid #8888', paddingLeft: 8 }

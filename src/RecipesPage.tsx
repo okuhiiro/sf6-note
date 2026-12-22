@@ -80,7 +80,7 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                 tree,
                 tags: myTags,
                 // 始動技として使える技(先頭の手順の技。参照なら参照先の始動技)
-                starterIds: recipeStarterIds(r, stepsByRecipe),
+                starterIds: recipeStarterIds(r.id, stepsByRecipe),
             }
         })
     })

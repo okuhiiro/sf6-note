@@ -17,16 +17,13 @@ export interface Recipe {
     characterId: string
     kind: Kind
     title: string
-    starterMoveId?: string  // 始動技(Move の id)
-    contacts: Contact[]     // 当たり方(複数可・最低1つ)。v4 までは hitState、v5 は contact(1つだけ)だった
+    contacts: Contact[]     // 当たり方(複数可・最低1つ)
     position: Position
     damage?: number
     advantageAfter?: number // 締め後の有利F
     meaty?: number          // 重なりF(セットプレイ用)
     notes: string
-    isFavorite: boolean     // 未使用(お気に入り機能は削除した。古いデータとの互換のため項目は残す)
-    inUse: boolean          // 未使用(実戦採用中は習得度の「実戦投入」で表す)
-    mastery?: Mastery       // 習得度(未設定は 0: 未着手)
+    mastery: Mastery        // 習得度
     createdAt: number
     updatedAt: number
 }
@@ -58,7 +55,7 @@ export interface Tactic {
     id: string
     characterId: string
     steps: string[][]     // 技の手順(最低1つ)。1つの手順は、技マスタの技(Move の id)の OR(先頭が本命)
-    purposes: Purpose[]   // 用途(複数可・最低1つ)。version(2) までは purpose(1つだけ)だった
+    purposes: Purpose[]   // 用途(複数可・最低1つ)
     notes: string         // 使いどころ・注意点
     createdAt: number
     updatedAt: number
@@ -98,53 +95,15 @@ export const db = new Dexie('sf6-note') as Dexie & {
     tactics: EntityTable<Tactic, 'id'>
 }
 
-// スキーマ。形を変えるときは version(6) を足し、必要なら .upgrade(...) で既存のデータを変換する
-db.version(1).stores({
-    recipes: 'id, characterId, kind, starterMoveId, *contacts, position, createdAt',
+// スキーマ。後方互換は持たない: 形を変えるときは、ここを直接書き換えて番号を1つ上げる(データの変換は書かない)
+db.version(7).stores({
+    recipes: 'id, characterId, kind, *contacts, position, createdAt',
     moves: 'id, characterId, notation',
     steps: 'id, recipeId, [recipeId+order]',
     tags: 'id, &name',
     recipeTags: 'id, recipeId, tagId, &[recipeId+tagId]',
-})
-// 2: 立ち回り(技ごとの使い方)のテーブルを追加。ほかのテーブルは version(1) のまま
-db.version(2).stores({
-    tactics: 'id, characterId, moveId, purpose',
-})
-// 3: 用途を複数選べるようにする(purpose → purposes)
-db.version(3).stores({
-    tactics: 'id, characterId, moveId, *purposes',
-}).upgrade(tx => tx.table('tactics').toCollection().modify(t => {
-    t.purposes = t.purpose ? [t.purpose] : []
-    delete t.purpose
-}))
-// 4: 技を OR で複数選べるようにする(moveId → moveIds)
-db.version(4).stores({
     tactics: 'id, characterId, *purposes',
-}).upgrade(tx => tx.table('tactics').toCollection().modify(t => {
-    t.moveIds = t.moveId ? [t.moveId] : []
-    delete t.moveId
-}))
-// 5: 技を順につなげられるようにする(moveIds → steps: 今までの技は 1手順目の OR の技になる)
-db.version(5).stores({
-    tactics: 'id, characterId, *purposes',
-}).upgrade(tx => tx.table('tactics').toCollection().modify(t => {
-    t.steps = t.moveIds?.length ? [t.moveIds] : []
-    delete t.moveIds
-}))
-
-// 古い形のレシピを今の形にする(バックアップの読み込み用)。当たり方の値はそのまま移す
-//   v4 まで: hitState(1つ) / v5: contact(1つ) → 今: contacts(配列)
-// 今の形のレシピに通しても変わらない。contacts が空なら(不正なデータ)通常ヒットにする。
-// 使わなくなった driveCost / saCost(Dゲージ・SA 消費)は取り除く
-export type OldRecipe = Omit<Recipe, 'contacts'> & {
-    contacts?: Contact[]; contact?: Contact; hitState?: Contact
-    driveCost?: number; saCost?: number
-}
-export const upgradeRecipe = (r: OldRecipe): Recipe => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { hitState, contact, driveCost, saCost, ...rest } = r
-    return { ...rest, contacts: rest.contacts?.length ? rest.contacts : [contact ?? hitState ?? 'normal'] }
-}
+})
 
 export const newId = () => crypto.randomUUID()
 

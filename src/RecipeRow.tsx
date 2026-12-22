@@ -30,16 +30,14 @@ const MASTERY_COLOR: Record<Mastery, string> = {
 export default function RecipeRow({
     recipe: r, tree, tagNames, label, refs, editing, removable, onEdit, onRemove, onChangeMastery,
 }: Props) {
-    const mastery = r.mastery ?? 0
-
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
             {/* 1行目: タイトル・習得度 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <strong style={{ flex: 1, minWidth: 0 }}>{r.title}</strong>
-                <select value={mastery} onChange={e => onChangeMastery(Number(e.target.value) as Mastery)}
+                <select value={r.mastery} onChange={e => onChangeMastery(Number(e.target.value) as Mastery)}
                     aria-label="習得度"
-                    style={{ fontSize: 12, borderRadius: 12, padding: '2px 4px', border: '1px solid #8886', background: MASTERY_COLOR[mastery], color: 'inherit' }}>
+                    style={{ fontSize: 12, borderRadius: 12, padding: '2px 4px', border: '1px solid #8886', background: MASTERY_COLOR[r.mastery], color: 'inherit' }}>
                     {Object.entries(MASTERY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
             </div>

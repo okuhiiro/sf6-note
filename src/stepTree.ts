@@ -1,4 +1,4 @@
-import { moveNotation, type Move, type Recipe, type Step } from './db'
+import { moveNotation, type Move, type Step } from './db'
 import { groupBy } from './util'
 
 // 手順の木: 各手順と、その次に続く手順(2つ以上なら分岐)
@@ -108,13 +108,9 @@ export const starterIdsOf = (
     return [...new Set(ids)]
 }
 
-// レシピの始動技。手順から決まらない(先頭がメモだけなど)ときは、保存してある始動技
-export const recipeStarterIds = (
-    r: Pick<Recipe, 'id' | 'starterMoveId'>, stepsByRecipe: Map<string, Step[]>,
-): string[] => {
-    const fromTree = starterIdsOf(stepsByRecipe.get(r.id) ?? [], stepsByRecipe, new Set([r.id]))
-    return fromTree.length > 0 ? fromTree : r.starterMoveId ? [r.starterMoveId] : []
-}
+// 保存してあるレシピの始動技
+export const recipeStarterIds = (recipeId: string, stepsByRecipe: Map<string, Step[]>) =>
+    starterIdsOf(stepsByRecipe.get(recipeId) ?? [], stepsByRecipe, new Set([recipeId]))
 
 // 始動技順に並べる: 1つ目の始動技の、技マスタでの位置で比べる。技が見つからないものは最後。
 // sort は安定なので、同じ始動技の中は元の順のまま
@@ -122,18 +118,6 @@ export const sortByStarter = <T>(list: T[], starterIds: (x: T) => string[], move
     const moveOrder = new Map(moves.map((m, i) => [m.id, i]))
     const rank = (x: T) => moveOrder.get(starterIds(x)[0]) ?? Number.MAX_SAFE_INTEGER
     return [...list].sort((a, b) => rank(a) - rank(b))
-}
-
-// 分岐のない古い形式(order が 1, 2, 3…)の手順を、一本道の木に変換する
-export const linearToTree = (steps: Step[]): Step[] => {
-    const result: Step[] = []
-    for (const list of groupBy(steps, s => s.recipeId).values()) {
-        const sorted = [...list].sort((a, b) => a.order - b.order)
-        sorted.forEach((s, i) => {
-            result.push({ ...s, parentId: i === 0 ? undefined : sorted[i - 1].id, order: 1 })
-        })
-    }
-    return result
 }
 
 // すべての手順(分岐した枝も含む)
