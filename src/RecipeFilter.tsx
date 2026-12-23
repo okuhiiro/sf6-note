@@ -69,6 +69,15 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
                 <input type="search" value={filter.title} onChange={e => onChange({ ...filter, title: e.target.value })}
                     style={{ flex: 1, minWidth: 0 }} />
             </label>
+            <div style={rowStyle}>
+                <span style={labelStyle}>ピン</span>
+                <div style={chipsStyle}>
+                    <button onClick={() => onChange({ ...filter, pinnedOnly: !filter.pinnedOnly })}
+                        aria-pressed={filter.pinnedOnly} style={chipStyle(filter.pinnedOnly)}>
+                        📌 ピン付きのみ
+                    </button>
+                </div>
+            </div>
             {row('種別', 'kind', fromLabels(KIND_LABEL))}
             {starters.length > 0 && row('始動技', 'starterMoveId',
                 starters.map(m => ({ value: m.id, label: moveNotation(m), title: m.name })))}

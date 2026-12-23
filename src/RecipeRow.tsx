@@ -15,6 +15,7 @@ type Props = {
     onEdit: () => void
     onRemove: () => void
     onChangeMastery: (m: Mastery) => void
+    onTogglePin: () => void
 }
 
 const small = { fontSize: 13 }
@@ -28,13 +29,23 @@ const MASTERY_COLOR: Record<Mastery, string> = {
 }
 
 export default function RecipeRow({
-    recipe: r, tree, tagNames, label, refs, editing, removable, onEdit, onRemove, onChangeMastery,
+    recipe: r, tree, tagNames, label, refs, editing, removable, onEdit, onRemove, onChangeMastery, onTogglePin,
 }: Props) {
     return (
         <li style={{ padding: '8px 0', borderBottom: '1px solid #8884', opacity: editing ? 0.5 : 1 }}>
-            {/* 1行目: タイトル・習得度 */}
+            {/* 1行目: タイトル・ピン・習得度 */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <strong style={{ flex: 1, minWidth: 0 }}>{r.title}</strong>
+                {/* ピンが付いていないときは、薄い白黒の絵文字にする */}
+                <button onClick={onTogglePin} aria-pressed={!!r.pinned} aria-label="ピン"
+                    title={r.pinned ? 'ピンを外す' : 'ピンを付ける'}
+                    style={{
+                        fontSize: 12, padding: '2px 6px', borderRadius: 12, border: '1px solid #8886',
+                        background: r.pinned ? '#3a8ef040' : 'transparent',
+                        filter: r.pinned ? 'none' : 'grayscale(1)', opacity: r.pinned ? 1 : 0.5,
+                    }}>
+                    📌
+                </button>
                 <select value={r.mastery} onChange={e => onChangeMastery(Number(e.target.value) as Mastery)}
                     aria-label="習得度"
                     style={{ fontSize: 12, borderRadius: 12, padding: '2px 4px', border: '1px solid #8886', background: MASTERY_COLOR[r.mastery], color: 'inherit' }}>

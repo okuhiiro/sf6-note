@@ -16,6 +16,11 @@ const changeMastery = async (r: Recipe, mastery: Mastery) => {
     await db.recipes.update(r.id, { mastery, updatedAt: Date.now() })
 }
 
+// ピンの付け外し。更新日時は変えない(ピンを押しただけで、端末間のマージで他の端末の編集を上書きしないように)
+const togglePin = async (r: Recipe) => {
+    await db.recipes.update(r.id, { pinned: !r.pinned })
+}
+
 // 一覧の並び順。rows は作成日時の新しい順で渡ってくる
 //   newest: そのまま(新しい順)
 //   starter: 始動技(先頭の手順の技)の、技マスタの順。同じ始動技の中は新しい順
@@ -234,6 +239,7 @@ export default function RecipesPage({ characterId }: { characterId: CharacterId 
                         onEdit={() => startEdit(r.id)}
                         onRemove={() => remove(r)}
                         onChangeMastery={m => changeMastery(r, m)}
+                        onTogglePin={() => togglePin(r)}
                     />
                 ))}
             </ul>

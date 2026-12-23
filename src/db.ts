@@ -24,6 +24,7 @@ export interface Recipe {
     meaty?: number          // 重なりF(セットプレイ用)
     notes: string
     mastery: Mastery        // 習得度
+    pinned?: boolean        // ピン(絞り込みで、ピン付きだけを出せる)
     createdAt: number
     updatedAt: number
 }
@@ -96,7 +97,7 @@ export const db = new Dexie('sf6-note') as Dexie & {
 }
 
 // スキーマ。後方互換は持たない: 形を変えるときは、ここを直接書き換えて番号を1つ上げる(データの変換は書かない)
-db.version(7).stores({
+db.version(8).stores({
     recipes: 'id, characterId, kind, *contacts, position, createdAt',
     moves: 'id, characterId, notation',
     steps: 'id, recipeId, [recipeId+order]',
