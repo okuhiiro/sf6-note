@@ -56,11 +56,12 @@ export default function RecipeRoute({ segments, label, refs, path }: Props) {
         )
     }
 
-    // 開いている参照先(編集で参照がなくなったものは出さない)
-    const used = new Set(allSteps(segments).map(s => s.refRecipeId))
-    const panels = openIds.flatMap(id => {
+    // 開いている参照先。開いた順ではなく、手順の表示順(上から)に並べる。
+    // 同じレシピを何度も参照しているときは、最初の手順の位置に1つだけ出す
+    const usedIds = new Set(allSteps(segments).flatMap(s => s.refRecipeId ?? []))
+    const panels = [...usedIds].flatMap(id => {
         const target = refs.get(id)
-        return target && used.has(id) && !path.includes(id) ? [{ id, ...target }] : []
+        return target && openIds.includes(id) && !path.includes(id) ? [{ id, ...target }] : []
     })
 
     return (
