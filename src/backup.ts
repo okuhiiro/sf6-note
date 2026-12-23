@@ -3,7 +3,7 @@ import { groupBy } from './util'
 
 // ファイルの目印と形式のバージョン(データの形を変えたら上げる。違うバージョンのファイルは読み込めない)
 const APP_ID = 'sf6-note'
-const FORMAT_VERSION = 6
+const FORMAT_VERSION = 1
 
 export type BackupData = {
     moves: Move[]

@@ -97,7 +97,7 @@ export const db = new Dexie('sf6-note') as Dexie & {
 }
 
 // スキーマ。後方互換は持たない: 形を変えるときは、ここを直接書き換えて番号を1つ上げる(データの変換は書かない)
-db.version(8).stores({
+db.version(1).stores({
     recipes: 'id, characterId, kind, *contacts, position, createdAt',
     moves: 'id, characterId, notation',
     steps: 'id, recipeId, [recipeId+order]',
