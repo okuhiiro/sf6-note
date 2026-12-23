@@ -64,6 +64,11 @@ export default function RecipeFilter({ filter, onChange, starters, tags }: Props
 
     return (
         <div style={{ display: 'grid', gap: 6, margin: '0 0 12px' }}>
+            <label style={rowStyle}>
+                <span style={labelStyle}>タイトル</span>
+                <input type="search" value={filter.title} onChange={e => onChange({ ...filter, title: e.target.value })}
+                    style={{ flex: 1, minWidth: 0 }} />
+            </label>
             {row('種別', 'kind', fromLabels(KIND_LABEL))}
             {starters.length > 0 && row('始動技', 'starterMoveId',
                 starters.map(m => ({ value: m.id, label: moveNotation(m), title: m.name })))}
